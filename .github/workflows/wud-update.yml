@@ -39,7 +39,7 @@ jobs:
 
           # Events for several containers arrive together; start again from
           # the new main when another run pushed first.
-          for attempt in 1 2 3 4 5; do
+          for attempt in $(seq 1 20); do
             git fetch origin main
             git reset --hard origin/main
             sed -E -i "s|${pattern}|\1${REMOTE_TAG}|" hosts/*/compose/*.yml
@@ -53,6 +53,8 @@ jobs:
               exit 0
             fi
             echo "Push failed (attempt $attempt)"
+            # Spread the retries of the runs that start together.
+            sleep $((RANDOM % 10 + 1))
           done
           echo "::error::Could not push the update of $name to $REMOTE_TAG"
           exit 1
