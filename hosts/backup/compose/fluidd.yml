@@ -1,6 +1,6 @@
 services:
   fluidd:
-    image: ghcr.io/fluidd-core/fluidd:v1.37.7
+    image: ghcr.io/fluidd-core/fluidd:v1.38.1
     container_name: fluidd
     labels:
       - wud.tag.include=^v\d+\.\d+\.\d+$$
