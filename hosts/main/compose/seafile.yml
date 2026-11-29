@@ -1,6 +1,6 @@
 services:
   seafile-db:
-    image: mariadb:10.11.19
+    image: mariadb:10.11.20
     container_name: seafile-db
     labels:
       # 10.11 LTS, the version Seafile 14 ships with.
