@@ -2,11 +2,14 @@
 #
 #   grafana.DOMAIN  Grafana: "Server health (R720)" (iDRAC summary, sensors,
 #                   PSUs, power, event log, SMART, RAID, ECC) plus the
-#                   community "Node Exporter Full" dashboard.
+#                   community "Node Exporter Full" dashboard, and "Backup
+#                   server (Pi)".
 #
 # Prometheus scrapes node_exporter, ipmi_exporter (local BMC via /dev/ipmi0)
-# and smartctl_exporter; its alerts go Alertmanager -> alertmanager-ntfy ->
-# the local ntfy (home-infra / home-smart).
+# and smartctl_exporter here, and node_exporter and smartctl_exporter on
+# backupserver through the tailnet (hosts/backup/configuration.nix). Every
+# target has a `host` label. The alerts go Alertmanager -> alertmanager-ntfy
+# -> the local ntfy (home-infra / home-smart).
 #
 # OS tasks (journal, services, storage, reboot) go over SSH. No Cockpit:
 # it duplicated SSH and Grafana, added a password login on the web, and its
@@ -42,6 +45,11 @@ let
   };
 
   exporters = config.services.prometheus.exporters;
+
+  # Scrape targets. backupserver runs the same exporter modules, so the
+  # ports are equal.
+  local = port: { targets = [ "127.0.0.1:${toString port}" ]; labels.host = "homeserver"; };
+  pi = port: { targets = [ "backupserver:${toString port}" ]; labels.host = "backupserver"; };
 
   # The four disks from ./disko.nix, by-id (labels carry the serial).
   diskDevices = lib.mapAttrsToList (_: d: d.device) config.disko.devices.disk;
@@ -110,30 +118,30 @@ let
     }
     {
       alert = "DiskHot";
-      expr = ''smartctl_device_temperature{temperature_type="current"} > 50'';
+      expr = ''smartctl_device_temperature{host="homeserver",temperature_type="current"} > 50 or smartctl_device_temperature{host="backupserver",temperature_type="current"} > 70'';
       for = "15m";
       labels = { severity = "warning"; topic = "home-smart"; };
-      annotations.summary = "Disk {{ $labels.device }} at {{ $value }}°C on homeserver";
+      annotations.summary = "Disk {{ $labels.device }} at {{ $value }}°C on {{ $labels.host }}";
     }
     {
       alert = "BtrfsDeviceErrors";
       expr = "increase(node_btrfs_device_errors_total[1h]) > 0";
       labels = { severity = "warning"; topic = "home-smart"; };
-      annotations.summary = "btrfs {{ $labels.type }} errors on {{ $labels.device }} (homeserver); scrub /mnt/data to repair";
+      annotations.summary = "btrfs {{ $labels.type }} errors on {{ $labels.device }} ({{ $labels.host }}); run a scrub";
     }
     {
       alert = "FilesystemAlmostFull";
-      expr = ''node_filesystem_avail_bytes{mountpoint=~"/|/mnt/data"} / node_filesystem_size_bytes{mountpoint=~"/|/mnt/data"} < 0.10'';
+      expr = ''node_filesystem_avail_bytes{mountpoint=~"/|/mnt/data|/mnt/backups"} / node_filesystem_size_bytes < 0.10'';
       for = "15m";
       labels = { severity = "warning"; topic = "home-infra"; };
-      annotations.summary = "{{ $labels.mountpoint }} on homeserver has less than 10% free";
+      annotations.summary = "{{ $labels.mountpoint }} on {{ $labels.host }} has less than 10% free";
     }
     {
       alert = "LowMemory";
       expr = "node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.05";
       for = "10m";
       labels = { severity = "warning"; topic = "home-infra"; };
-      annotations.summary = "homeserver has less than 5% memory available";
+      annotations.summary = "{{ $labels.host }} has less than 5% memory available";
     }
     {
       # restic and the ntfy notifiers already alert on their own failures.
@@ -141,20 +149,30 @@ let
       expr = ''node_systemd_unit_state{state="failed",name!~"(restic-|ntfy-).*"} == 1'';
       for = "5m";
       labels = { severity = "warning"; topic = "home-infra"; };
-      annotations.summary = "Unit {{ $labels.name }} failed on homeserver";
+      annotations.summary = "Unit {{ $labels.name }} failed on {{ $labels.host }}";
     }
     {
       alert = "ScrapeTargetDown";
       expr = "up == 0";
       for = "10m";
       labels = { severity = "warning"; topic = "home-infra"; };
-      annotations.summary = "Monitoring target {{ $labels.job }} is down on homeserver";
+      annotations.summary = "Monitoring target {{ $labels.job }} is down on {{ $labels.host }}";
+    }
+    {
+      # The Pi's alarm stays set until a reboot.
+      alert = "PiUnderVoltage";
+      expr = "node_hwmon_in_lcrit_alarm_volts > 0";
+      labels = { severity = "warning"; topic = "home-infra"; };
+      annotations.summary = "Under-voltage on {{ $labels.host }} since its last boot; check the power supply";
     }
   ];
 
   # ---------------------------------------------------------- dashboards
   serverHealthJson = pkgs.writeText "server-health.json"
     (builtins.toJSON (import ./dashboards/server-health.nix { inherit lib; }));
+
+  backupHealthJson = pkgs.writeText "backup-health.json"
+    (builtins.toJSON (import ./dashboards/backup-health.nix { inherit lib; }));
 
   # https://grafana.com/grafana/dashboards/1860 (Node Exporter Full)
   nodeExporterFullJson = pkgs.fetchurl {
@@ -167,6 +185,7 @@ let
   dashboards = pkgs.runCommand "grafana-dashboards" { } ''
     mkdir $out
     cp ${serverHealthJson} $out/server-health.json
+    cp ${backupHealthJson} $out/backup-health.json
     cp ${nodeExporterFullJson} $out/node-exporter-full.json
   '';
 in
@@ -246,28 +265,28 @@ in
     scrapeConfigs = [
       {
         job_name = "node";
-        static_configs = [ { targets = [ "127.0.0.1:${toString exporters.node.port}" ]; } ];
+        static_configs = [ (local exporters.node.port) (pi exporters.node.port) ];
       }
       {
         # freeipmi calls are slow; one scrape a minute is plenty.
         job_name = "ipmi";
         scrape_interval = "1m";
         scrape_timeout = "50s";
-        static_configs = [ { targets = [ "127.0.0.1:${toString exporters.ipmi.port}" ]; } ];
+        static_configs = [ (local exporters.ipmi.port) ];
       }
       {
         job_name = "smartctl";
         scrape_interval = "2m";
         scrape_timeout = "1m";
-        static_configs = [ { targets = [ "127.0.0.1:${toString exporters.smartctl.port}" ]; } ];
+        static_configs = [ (local exporters.smartctl.port) (pi exporters.smartctl.port) ];
       }
       {
         job_name = "prometheus";
-        static_configs = [ { targets = [ "127.0.0.1:${toString ports.prometheus}" ]; } ];
+        static_configs = [ (local ports.prometheus) ];
       }
       {
         job_name = "alertmanager";
-        static_configs = [ { targets = [ "127.0.0.1:${toString ports.alertmanager}" ]; } ];
+        static_configs = [ (local ports.alertmanager) ];
       }
     ];
 

@@ -19,12 +19,20 @@ fallback. Joplin's admin is `admin@localhost` with `JOPLIN_ADMIN_PASSWORD`.
 |---|---|
 | 03:00 | The restic job (`restic-backups-main.timer`) |
 | 04:30 | `nixos-upgrade`, only after the restic job succeeds |
+| 05:30 | `compose-update`: applies the image tags that changed in the repository |
 | 1st of the month, 12:00 | `restic-check-deep`: reads 10% of the repository |
 
 ## Update a container
 
-WUD reports a new version on `home-updates`. Change the tag in
-`compose/<service>.yml`, commit and push. Then, on main:
+WUD reports a new version on `home-updates`, for the containers on main and on
+backupserver. For a minor or patch version, a
+GitHub workflow commits the new tag and `compose-update` applies it at 05:30
+(on backupserver at 06:30).
+To apply it immediately, run `sudo systemctl start compose-update.service`.
+The job changes a stack only when an `image:` line of its file changed.
+
+A major version stays manual. Change the tag in `compose/<service>.yml`,
+commit and push. Then, on main:
 
 ```bash
 cd ~/server_config && git pull --ff-only && cd hosts/main
@@ -58,7 +66,7 @@ is reachable from the tailnet only. Subscribe the phone to these topics:
 |---|---|
 | `home-backup` | restic: success (silent), failure, monthly check |
 | `home-smart` | smartd on both hosts, mdadm, `btrfs-data-check`, Prometheus disk rules |
-| `home-updates` | WUD |
+| `home-updates` | WUD, `compose-update` |
 | `home-infra` | Prometheus rules, `tailscale-healthcheck` on both hosts, and the Pi's upgrade, mount and drive checks |
 
 Local services post to `http://127.0.0.1:8085`. The Pi reads the base URL

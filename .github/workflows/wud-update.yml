@@ -1,0 +1,58 @@
+name: WUD update
+
+# WUD on main (hosts/main/compose/wud.yml) sends one event for each container
+# that has a minor or patch update, on main or on backupserver. This job
+# writes the new tag into the Compose files; compose-update on each host
+# (modules/compose-update.nix) applies it.
+on:
+  repository_dispatch:
+    types: [wud-update]
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Change the tag and push
+        env:
+          IMAGE: ${{ github.event.client_payload.image }}
+          LOCAL_TAG: ${{ github.event.client_payload.localTag }}
+          REMOTE_TAG: ${{ github.event.client_payload.remoteTag }}
+        run: |
+          set -euo pipefail
+
+          tag_re='^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
+          if ! [[ $IMAGE =~ ^[a-z0-9][a-z0-9._/-]*$ && $LOCAL_TAG =~ $tag_re && $REMOTE_TAG =~ $tag_re ]]; then
+            echo "::error::Invalid payload: image '$IMAGE', '$LOCAL_TAG' -> '$REMOTE_TAG'"
+            exit 1
+          fi
+
+          # WUD reports Docker Hub official images as library/<name>.
+          name=${IMAGE#library/}
+          pattern="^([[:space:]]*image:[[:space:]]*([^[:space:]]*/)?${name//./\\.}:)${LOCAL_TAG//./\\.}[[:space:]]*\$"
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          # Events for several containers arrive together; start again from
+          # the new main when another run pushed first.
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            sed -E -i "s|${pattern}|\1${REMOTE_TAG}|" hosts/*/compose/*.yml
+            if git diff --quiet; then
+              echo "::notice::No image line has $name:$LOCAL_TAG; nothing to change"
+              exit 0
+            fi
+            hosts=$(git diff --name-only | cut -d/ -f2 | sort -u | paste -sd,)
+            git commit -am "chore($hosts): update $name to $REMOTE_TAG"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push failed (attempt $attempt)"
+          done
+          echo "::error::Could not push the update of $name to $REMOTE_TAG"
+          exit 1

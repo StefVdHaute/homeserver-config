@@ -11,6 +11,11 @@ services:
       - wud_store:/store
     environment:
       - TZ=${TZ}
+      # Two Docker hosts: this one, and backupserver through its read-only
+      # socket proxy on tailnet port 2375
+      # (hosts/backup/compose/socket-proxy.yml).
+      - WUD_WATCHER_LOCAL_SOCKET=/var/run/docker.sock
+      - WUD_WATCHER_BACKUP_HOST=backupserver
       # WUD 9 has no anonymous access. The admin account is created from
       # these on first start; manage users afterwards in the UI
       # (Configuration > Users). The password must not contain ':'.
@@ -32,6 +37,13 @@ services:
       - WUD_TRIGGER_NTFY_HOME_URL=http://ntfy:80
       - WUD_TRIGGER_NTFY_HOME_TOPIC=home-updates
       - WUD_TRIGGER_NTFY_HOME_PRIORITY=2
+      # Minor and patch updates go to .github/workflows/wud-update.yml, which
+      # commits the new tag; compose-update (modules/compose-update.nix)
+      # applies it on each host.
+      - WUD_TRIGGER_GITHUBACTIONS_REPO_OWNER=StefVdHaute
+      - WUD_TRIGGER_GITHUBACTIONS_REPO_REPO=homeserver-config
+      - WUD_TRIGGER_GITHUBACTIONS_REPO_TOKEN=${WUD_GITHUB_TOKEN}
+      - WUD_TRIGGER_GITHUBACTIONS_REPO_THRESHOLD=minor
     networks:
       - proxy
 

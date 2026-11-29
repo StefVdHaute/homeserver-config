@@ -15,6 +15,7 @@ in
     ./tsidp.nix
     ../../modules/common.nix
     ../../modules/alerts.nix
+    ../../modules/compose-update.nix
   ];
 
   # ============================================================
@@ -141,6 +142,15 @@ in
         max-file = "3";
       };
     };
+  };
+
+  # Image tag changes from the repository, after the backup and the NixOS
+  # upgrade (../../modules/compose-update.nix).
+  composeUpdate = {
+    host = "main";
+    envFile = true;
+    time = "05:30";
+    after = [ "restic-backups-main.service" "nixos-upgrade.service" ];
   };
 
   # ============================================================

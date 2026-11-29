@@ -1,0 +1,16 @@
+# Lets Portainer on main manage this Docker host. Same version as
+# hosts/main/compose/portainer.yml.
+# `tailnet-forwards` in ../configuration.nix forwards tailnet port 9001 here.
+services:
+  portainer-agent:
+    image: portainer/agent:2.45.3
+    container_name: portainer-agent
+    labels:
+      - wud.tag.include=^\d+\.\d+\.\d+$$
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Docker's data-root on this host (../configuration.nix).
+      - /srv/projects/docker/volumes:/var/lib/docker/volumes

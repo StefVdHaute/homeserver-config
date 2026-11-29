@@ -1,0 +1,17 @@
+# Read-only Docker API for WUD on main (hosts/main/compose/wud.yml).
+# `tailnet-forwards` in ../configuration.nix forwards tailnet port 2375 here.
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    container_name: socket-proxy
+    labels:
+      - wud.tag.include=^v\d+\.\d+\.\d+$$
+    restart: unless-stopped
+    environment:
+      - CONTAINERS=1
+      - IMAGES=1
+      - INFO=1
+    ports:
+      - "127.0.0.1:2375:2375"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro

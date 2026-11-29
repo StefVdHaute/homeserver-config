@@ -12,8 +12,9 @@ NixOS flake for three hosts: `main` (hostname `homeserver`, Dell R720),
   `ntfyNotify` helper, smartd and the failure notifiers, for `main` and `backup`.
 - `hosts/<host>/`: one directory per host. The design rationale is in the
   comments at the top of each `.nix` file, not in the docs.
-- `hosts/main/compose/`: one Compose file per service. Compose is started by
-  hand on the host, not by NixOS.
+- `hosts/<main|backup>/compose/`: one Compose file per service. Compose is
+  started by hand on the host, not by NixOS. The exception is
+  `modules/compose-update.nix`, which applies image tag changes.
 - `secrets/`: agenix files; recipients in `secrets/secrets.nix`.
 
 ## Rules

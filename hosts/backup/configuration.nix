@@ -10,6 +10,7 @@
     ./hardware-configuration.nix
     ../../modules/common.nix
     ../../modules/alerts.nix
+    ../../modules/compose-update.nix
   ];
 
   # Operator alerts → main's ntfy; base URL comes from a one-line file.
@@ -109,6 +110,67 @@
         max-file = "3";
       };
     };
+  };
+
+  # Image tag changes from the repository, after the NixOS upgrade of 05:30
+  # (../../modules/compose-update.nix).
+  composeUpdate = {
+    host = "backup";
+    time = "06:30";
+    after = [ "nixos-upgrade.service" ];
+  };
+
+  # Management from main: WUD reads the Docker API through
+  # compose/socket-proxy.yml (2375), Portainer uses
+  # compose/portainer-agent.yml (9001). Both publish on 127.0.0.1 only;
+  # `tailnet-forwards` below puts them on the tailnet.
+
+  # ============================================================
+  # Monitoring
+  # Exporters for Prometheus on main (hosts/main/monitoring.nix), on
+  # 127.0.0.1 only; `tailnet-forwards` below puts them on the tailnet.
+  # ============================================================
+  services.prometheus.exporters = {
+    node = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      # btrfs and hwmon (CPU temperature, under-voltage alarm) are on by default.
+      enabledCollectors = [ "systemd" ];
+    };
+
+    smartctl = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      # `;sat` is smartctl's -d for the OS SSD's USB bridge. The data drive
+      # has no type: smartctl detects its bridge itself, and `sntjmicron`
+      # makes the enclosure time out.
+      devices = map (d: "${d};sat") config.alerts.smartd.devices ++ [
+        "/dev/disk/by-id/usb-ICY_BOX_IB-1806MT-CU31_20114400532209355-0:0"
+      ];
+      maxInterval = "5m";
+    };
+  };
+
+  # tailscaled forwards these tailnet ports to 127.0.0.1 and keeps the
+  # forwards in its state, so the LAN cannot reach them: socket-proxy 2375,
+  # portainer-agent 9001, node exporter 9100, smartctl exporter 9633.
+  systemd.services.tailnet-forwards = {
+    description = "Forward tailnet ports to services on 127.0.0.1";
+    after = [ "tailscaled.service" ];
+    wants = [ "tailscaled.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = map
+        (port: "${pkgs.tailscale}/bin/tailscale serve --bg --tcp ${toString port} tcp://127.0.0.1:${toString port}")
+        [
+          2375
+          9001
+          config.services.prometheus.exporters.node.port
+          config.services.prometheus.exporters.smartctl.port
+        ];
+    };
+    unitConfig.OnFailure = [ "ntfy-infra-failure@tailnet-forwards.service" ];
   };
 
   # ============================================================

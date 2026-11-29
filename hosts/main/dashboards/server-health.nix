@@ -6,83 +6,8 @@
 { lib }:
 
 let
-  ds = { type = "prometheus"; uid = "prometheus"; };
-
-  refIds = [ "A" "B" "C" "D" "E" "F" "G" "H" ];
-
-  # t = { expr; legend ? ""; instant ? false; table ? false; }
-  mkTargets = lib.imap0 (i: t: {
-    datasource = ds;
-    inherit (t) expr;
-    legendFormat = t.legend or "";
-    refId = builtins.elemAt refIds i;
-    instant = t.instant or false;
-    range = !(t.instant or false);
-    format = if t.table or false then "table" else "time_series";
-  });
-
-  steps = list: {
-    mode = "absolute";
-    steps = map (s: { color = s.color; value = s.value or null; }) list;
-  };
-
-  okSteps = steps [ { color = "green"; } ];
-
-  stat = { title, targets, gridPos, unit ? "none", mappings ? [ ], thresholds ? okSteps, decimals ? null, description ? "" }: {
-    type = "stat";
-    inherit title gridPos description;
-    datasource = ds;
-    targets = mkTargets targets;
-    fieldConfig = {
-      defaults = {
-        inherit unit mappings thresholds;
-        color.mode = "thresholds";
-      } // lib.optionalAttrs (decimals != null) { inherit decimals; };
-      overrides = [ ];
-    };
-    options = {
-      reduceOptions = { calcs = [ "lastNotNull" ]; fields = ""; values = false; };
-      colorMode = "background";
-      graphMode = "none";
-      textMode = "auto";
-      justifyMode = "center";
-      orientation = "auto";
-      showPercentChange = false;
-    };
-  };
-
-  timeseries = { title, targets, gridPos, unit ? "none", min ? null, description ? "" }: {
-    type = "timeseries";
-    inherit title gridPos description;
-    datasource = ds;
-    targets = mkTargets targets;
-    fieldConfig = {
-      defaults = {
-        inherit unit;
-        color.mode = "palette-classic";
-        custom = {
-          drawStyle = "line";
-          lineWidth = 1;
-          fillOpacity = 10;
-          showPoints = "never";
-          spanNulls = true;
-        };
-      } // lib.optionalAttrs (min != null) { inherit min; };
-      overrides = [ ];
-    };
-    options = {
-      legend = { displayMode = "table"; placement = "right"; calcs = [ "lastNotNull" "max" ]; showLegend = true; };
-      tooltip = { mode = "multi"; sort = "desc"; };
-    };
-  };
-
-  row = title: y: {
-    type = "row";
-    inherit title;
-    collapsed = false;
-    gridPos = { h = 1; w = 24; x = 0; inherit y; };
-    panels = [ ];
-  };
+  inherit (import ./lib.nix { inherit lib; })
+    ds mkTargets steps stat timeseries row gp dashboard;
 
   # IPMI sensor states: 0 nominal, 1 warning, 2 critical, NaN n/a.
   stateMappings = [
@@ -97,9 +22,10 @@ let
     { type = "special"; options = { match = "nan"; result = { text = "n/a"; color = "text"; index = 3; }; }; }
   ];
 
-  allSensorStates = ''{__name__=~"ipmi_(temperature|fan_speed|voltage|current|power|sensor)_state"}'';
+  # Prometheus also scrapes backupserver (./backup-health.nix).
+  main = ''host="homeserver"'';
 
-  gp = x: y: w: h: { inherit x y w h; };
+  allSensorStates = ''{__name__=~"ipmi_(temperature|fan_speed|voltage|current|power|sensor)_state"}'';
 
   panels = [
     # ---------------------------------------------------------------- overview
@@ -140,7 +66,7 @@ let
       title = "Uptime";
       gridPos = gp 12 1 3 4;
       unit = "dtdurations";
-      targets = [ { expr = "node_time_seconds - node_boot_time_seconds"; } ];
+      targets = [ { expr = "node_time_seconds{${main}} - node_boot_time_seconds{${main}}"; } ];
     })
     (stat {
       title = "OS array (RAID 10)";
@@ -153,7 +79,7 @@ let
     (stat {
       title = "SMART";
       gridPos = gp 18 1 3 4;
-      targets = [ { expr = "min(smartctl_device_smart_status)"; } ];
+      targets = [ { expr = "min(smartctl_device_smart_status{${main}})"; } ];
       mappings = [ {
         type = "value";
         options = {
@@ -311,7 +237,7 @@ let
       title = "btrfs device errors";
       description = "Read/write/flush/corruption/generation errors on the btrfs filesystems. A scrub repairs /mnt/data from the good copy.";
       gridPos = gp 4 44 4 4;
-      targets = [ { expr = "sum(node_btrfs_device_errors_total) or vector(0)"; } ];
+      targets = [ { expr = "sum(node_btrfs_device_errors_total{${main}}) or vector(0)"; } ];
       thresholds = steps [ { color = "green"; } { color = "red"; value = 1; } ];
     })
     {
@@ -320,7 +246,7 @@ let
       gridPos = gp 8 44 16 4;
       datasource = ds;
       targets = mkTargets [ {
-        expr = ''1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/data"} / node_filesystem_size_bytes{mountpoint=~"/|/mnt/data"}'';
+        expr = ''1 - node_filesystem_avail_bytes{${main},mountpoint=~"/|/mnt/data"} / node_filesystem_size_bytes{${main},mountpoint=~"/|/mnt/data"}'';
         legend = "{{mountpoint}}";
       } ];
       fieldConfig = {
@@ -346,12 +272,12 @@ let
       gridPos = gp 0 48 14 7;
       datasource = ds;
       targets = mkTargets [
-        { expr = "max by (device) (smartctl_device_smart_status)"; instant = true; table = true; }
-        { expr = ''max by (device) (smartctl_device_temperature{temperature_type="current"})''; instant = true; table = true; }
-        { expr = "max by (device) (smartctl_device_power_on_seconds) / 3600"; instant = true; table = true; }
-        { expr = ''max by (device) (smartctl_device_attribute{attribute_name="Reallocated_Sector_Ct",attribute_value_type="raw"})''; instant = true; table = true; }
-        { expr = ''max by (device) (smartctl_device_attribute{attribute_name="Current_Pending_Sector",attribute_value_type="raw"})''; instant = true; table = true; }
-        { expr = ''max by (device) (smartctl_device_attribute{attribute_name="UDMA_CRC_Error_Count",attribute_value_type="raw"})''; instant = true; table = true; }
+        { expr = "max by (device) (smartctl_device_smart_status{${main}})"; instant = true; table = true; }
+        { expr = ''max by (device) (smartctl_device_temperature{${main},temperature_type="current"})''; instant = true; table = true; }
+        { expr = "max by (device) (smartctl_device_power_on_seconds{${main}}) / 3600"; instant = true; table = true; }
+        { expr = ''max by (device) (smartctl_device_attribute{${main},attribute_name="Reallocated_Sector_Ct",attribute_value_type="raw"})''; instant = true; table = true; }
+        { expr = ''max by (device) (smartctl_device_attribute{${main},attribute_name="Current_Pending_Sector",attribute_value_type="raw"})''; instant = true; table = true; }
+        { expr = ''max by (device) (smartctl_device_attribute{${main},attribute_name="UDMA_CRC_Error_Count",attribute_value_type="raw"})''; instant = true; table = true; }
       ];
       transformations = [
         { id = "joinByField"; options = { byField = "device"; mode = "outer"; }; }
@@ -398,7 +324,7 @@ let
       title = "Disk temperatures";
       gridPos = gp 14 48 10 7;
       unit = "celsius";
-      targets = [ { expr = ''smartctl_device_temperature{temperature_type="current"}''; legend = "{{device}}"; } ];
+      targets = [ { expr = ''smartctl_device_temperature{${main},temperature_type="current"}''; legend = "{{device}}"; } ];
     })
     (timeseries {
       title = "mdadm resync / rebuild progress";
@@ -412,8 +338,8 @@ let
       gridPos = gp 12 55 12 7;
       unit = "Bps";
       targets = [
-        { expr = ''rate(node_disk_read_bytes_total{device=~"sd.*"}[$__rate_interval])''; legend = "read {{device}}"; }
-        { expr = ''rate(node_disk_written_bytes_total{device=~"sd.*"}[$__rate_interval])''; legend = "write {{device}}"; }
+        { expr = ''rate(node_disk_read_bytes_total{${main},device=~"sd.*"}[$__rate_interval])''; legend = "read {{device}}"; }
+        { expr = ''rate(node_disk_written_bytes_total{${main},device=~"sd.*"}[$__rate_interval])''; legend = "write {{device}}"; }
       ];
     })
 
@@ -424,7 +350,7 @@ let
       gridPos = gp 0 63 8 7;
       unit = "percentunit";
       min = 0;
-      targets = [ { expr = ''1 - avg(rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval]))''; legend = "busy"; } ];
+      targets = [ { expr = ''1 - avg(rate(node_cpu_seconds_total{${main},mode="idle"}[$__rate_interval]))''; legend = "busy"; } ];
     })
     (timeseries {
       title = "Memory";
@@ -432,8 +358,8 @@ let
       unit = "bytes";
       min = 0;
       targets = [
-        { expr = "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes"; legend = "used"; }
-        { expr = "node_memory_MemTotal_bytes"; legend = "total"; }
+        { expr = "node_memory_MemTotal_bytes{${main}} - node_memory_MemAvailable_bytes{${main}}"; legend = "used"; }
+        { expr = "node_memory_MemTotal_bytes{${main}}"; legend = "total"; }
       ];
     })
     (timeseries {
@@ -441,24 +367,15 @@ let
       gridPos = gp 16 63 8 7;
       unit = "Bps";
       targets = [
-        { expr = ''rate(node_network_receive_bytes_total{device!~"lo|veth.*|docker.*|br-.*|tailscale.*"}[$__rate_interval])''; legend = "in {{device}}"; }
-        { expr = ''rate(node_network_transmit_bytes_total{device!~"lo|veth.*|docker.*|br-.*|tailscale.*"}[$__rate_interval])''; legend = "out {{device}}"; }
+        { expr = ''rate(node_network_receive_bytes_total{${main},device!~"lo|veth.*|docker.*|br-.*|tailscale.*"}[$__rate_interval])''; legend = "in {{device}}"; }
+        { expr = ''rate(node_network_transmit_bytes_total{${main},device!~"lo|veth.*|docker.*|br-.*|tailscale.*"}[$__rate_interval])''; legend = "out {{device}}"; }
       ];
     })
   ];
 in
-{
+dashboard {
   uid = "server-health";
   title = "Server health (R720)";
   tags = [ "homeserver" ];
-  timezone = "browser";
-  refresh = "1m";
-  time = { from = "now-24h"; to = "now"; };
-  schemaVersion = 39;
-  version = 1;
-  editable = false;
-  graphTooltip = 1;
-  templating.list = [ ];
-  annotations.list = [ ];
-  panels = lib.imap1 (i: p: p // { id = i; }) panels;
+  inherit panels;
 }

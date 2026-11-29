@@ -5,7 +5,7 @@ NixOS flake for a home server, its backup target and the operator's laptop.
 | Host | Flake output | Role | Hardware |
 |---|---|---|---|
 | `homeserver` | `main` | All services behind Caddy; runs the restic backups | Dell R720, 4x 1 TB: mdadm RAID 10 for `/`, btrfs RAID 1 for `/mnt/data` |
-| `backupserver` | `backup` | Restic target over SFTP; Fluidd for the 3D printer | Raspberry Pi 4, USB SSD for the OS, USB drive for the backups |
+| `backupserver` | `backup` | Restic target over SFTP; Fluidd for the 3D printer; Music Assistant for the Sonos | Raspberry Pi 4, USB SSD for the OS, USB drive for the backups |
 | `workstation` | `workstation` | Daily driver (Hyprland) | Framework 16, LUKS btrfs |
 
 ## How it fits together

@@ -2,6 +2,8 @@ services:
   fluidd:
     image: ghcr.io/fluidd-core/fluidd:v1.37.7
     container_name: fluidd
+    labels:
+      - wud.tag.include=^v\d+\.\d+\.\d+$$
     restart: unless-stopped
     volumes:
       - ./fluidd-nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
@@ -12,6 +14,8 @@ services:
     build: ./k1c-proxy
     image: k1c-proxy:local
     container_name: k1c-proxy
+    labels:
+      - wud.watch=false
     restart: unless-stopped
     environment:
       - PRINTER=192.168.129.35:7125
@@ -24,6 +28,8 @@ services:
   go2rtc:
     image: alexxit/go2rtc:1.9.15
     container_name: go2rtc
+    labels:
+      - wud.tag.include=^\d+\.\d+\.\d+$$
     restart: unless-stopped
     volumes:
       - ./go2rtc.yaml:/config/go2rtc.yaml:ro

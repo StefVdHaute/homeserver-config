@@ -33,6 +33,43 @@ sudo btrfs device add /dev/sdYn /mnt/backups
 sudo btrfs balance start -dconvert=raid1 -mconvert=raid1 /mnt/backups
 ```
 
+## Containers
+
+Start each stack one time, by hand:
+
+```bash
+cd ~/server_config/hosts/backup
+for svc in socket-proxy portainer-agent music-assistant; do
+  docker compose -f compose/$svc.yml up -d
+done
+```
+
+Never run `down` or add `--remove-orphans`: all stacks share the Compose
+project `compose`.
+
+Main manages the containers through the tailnet. The LAN cannot reach the two
+management ports.
+
+- **WUD** on main reads the Docker API through `socket-proxy` (port 2375) and
+  reports new versions on `home-updates`.
+- **Portainer** on main uses `portainer-agent` (port 9001). Add the Pi one
+  time: Environments > Add environment > Docker Standalone > Agent, with
+  `backupserver:9001`. The agent accepts only the first
+  Portainer that connects. For a new Portainer instance, recreate the agent
+  container.
+- **`compose-update`** runs at 06:30, after the NixOS upgrade of 05:30. It
+  applies the image tags that changed in the repository. The procedure is the
+  same as on main (`hosts/main/README.md`, "Update a container"), but without
+  `--env-file .env`.
+
+## Monitoring
+
+Prometheus on main scrapes the node and smartctl exporters here through the
+tailnet. Grafana on main shows them in "Backup server (Pi)" and "Node Exporter
+Full" (host `backupserver`): drive and CPU temperatures, the under-voltage
+alarm, SMART, and the state of the backup drive. The alerts are in
+`hosts/main/monitoring.nix`.
+
 ## Fluidd for the Creality K1C
 
 ```bash
@@ -43,6 +80,23 @@ docker compose -f compose/fluidd.yml up -d --build      # again after a change t
 Fluidd is at `http://backupserver:8080` (tailnet) or `http://<pi-lan-ip>:8080`.
 The printer's address is in `compose/fluidd.yml`: give the printer a DHCP
 reservation.
+
+## Music Assistant for the Sonos
+
+The dashboard is at `http://<pi-lan-ip>:8095` (LAN) or `http://backupserver:8095`
+(tailnet). Give the Pi and the Sonos a DHCP reservation.
+
+First start, in the dashboard:
+
+1. Create the admin account.
+2. Settings > Players: add the **Sonos** provider. It finds the speaker.
+3. Settings > Music: add **OpenSubsonic** with `https://navidrome.<domain>`
+   and a Navidrome account.
+4. Optional: add **Spotify** (Premium account necessary).
+
+If the speaker shows a track but stays silent, it cannot reach the stream.
+Set Settings > Core > Streams > published IP to the Pi's LAN address: the
+default can be the Tailscale or Docker address.
 
 ## Troubleshooting
 
