@@ -26,7 +26,7 @@ services:
       - "7125:7125" # Fluidd looks for the API on this port of its own host
 
   go2rtc:
-    image: alexxit/go2rtc:1.9.15
+    image: alexxit/go2rtc:1.10.0
     container_name: go2rtc
     labels:
       - wud.tag.include=^\d+\.\d+\.\d+$$
