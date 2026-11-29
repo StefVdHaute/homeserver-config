@@ -142,11 +142,9 @@
       enable = true;
       listenAddress = "127.0.0.1";
       # `;sat` is smartctl's -d for the OS SSD's USB bridge. The data drive
-      # has no type: smartctl detects its bridge itself, and `sntjmicron`
-      # makes the enclosure time out.
-      devices = map (d: "${d};sat") config.alerts.smartd.devices ++ [
-        "/dev/disk/by-id/usb-ICY_BOX_IB-1806MT-CU31_20114400532209355-0:0"
-      ];
+      # is not listed: a SMART read of the idle drive gets no answer for 60 s
+      # and ends in a USB reset of its enclosure.
+      devices = map (d: "${d};sat") config.alerts.smartd.devices;
       maxInterval = "5m";
     };
   };
