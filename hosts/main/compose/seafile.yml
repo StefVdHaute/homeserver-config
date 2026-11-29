@@ -29,7 +29,7 @@ services:
       retries: 10
 
   seafile-redis:
-    image: redis:8.10.3-alpine
+    image: redis:8.12.0-alpine
     container_name: seafile-redis
     labels:
       - wud.tag.include=^\d+\.\d+\.\d+-alpine$$
