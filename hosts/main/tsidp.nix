@@ -79,6 +79,17 @@ let
         | curl -sf -X PUT "$api/settings" \
             -H "Authorization: Bearer $jwt" -H 'Content-Type: application/json' --data @- \
         | jq -c '{AuthenticationMethod, Scopes: .OAuthSettings.Scopes, RedirectURI: .OAuthSettings.RedirectURI}'
+
+      # The Pi's Docker host, through compose/portainer-agent.yml there.
+      # Portainer keeps environments in its database: this adds the one that
+      # is missing, and never changes or removes one.
+      if ! curl -sf "$api/endpoints" -H "Authorization: Bearer $jwt" \
+          | jq -e 'any(.[]; .Name == "backupserver")' >/dev/null; then
+        curl -sf -X POST "$api/endpoints" -H "Authorization: Bearer $jwt" \
+            -F Name=backupserver -F EndpointCreationType=2 -F URL=tcp://backupserver:9001 \
+            -F TLS=true -F TLSSkipVerify=true -F TLSSkipClientVerify=true \
+          | jq -c '{added: .Name, URL}'
+      fi
     '';
   };
 in
@@ -97,7 +108,7 @@ in
   };
 
   systemd.services.portainer-oauth = {
-    description = "Apply Portainer's tsidp OAuth login settings";
+    description = "Apply Portainer's tsidp OAuth login settings and its environments";
     after = [ "docker.service" "network-online.target" ];
     wants = [ "network-online.target" ];
     wantedBy = [ "multi-user.target" ];

@@ -52,11 +52,10 @@ management ports.
 
 - **WUD** on main reads the Docker API through `socket-proxy` (port 2375) and
   reports new versions on `home-updates`.
-- **Portainer** on main uses `portainer-agent` (port 9001). Add the Pi one
-  time: Environments > Add environment > Docker Standalone > Agent, with
-  `backupserver:9001`. The agent accepts only the first
-  Portainer that connects. For a new Portainer instance, recreate the agent
-  container.
+- **Portainer** on main uses `portainer-agent` (port 9001). The job
+  `portainer-oauth` on main adds the environment `backupserver` when it is
+  missing. The agent accepts only the first Portainer that connects. For a
+  new Portainer instance, recreate the agent container.
 - **`compose-update`** runs at 06:30, after the NixOS upgrade of 05:30. It
   applies the image tags that changed in the repository. The procedure is the
   same as on main (`hosts/main/README.md`, "Update a container"), but without
