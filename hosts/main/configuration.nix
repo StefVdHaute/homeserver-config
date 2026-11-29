@@ -220,6 +220,21 @@ in
     };
   };
 
+  # Sonos events to Home Assistant: backupserver forwards the speaker's
+  # callbacks here; tailscaled forwards tailnet port 1400 to the container
+  # port published on 127.0.0.1 (compose/homeassistant.yml).
+  systemd.services.sonos-events-tailnet = {
+    description = "Forward tailnet port 1400 to Home Assistant";
+    after = [ "tailscaled.service" ];
+    wants = [ "tailscaled.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.tailscale}/bin/tailscale serve --bg --tcp 1400 tcp://127.0.0.1:1400";
+    };
+    unitConfig.OnFailure = [ "ntfy-infra-failure@sonos-events-tailnet.service" ];
+  };
+
   services.adguardhome = {
     enable = true;
     openFirewall = false;     # firewall above already opens 53

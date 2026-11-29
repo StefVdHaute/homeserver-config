@@ -99,6 +99,11 @@ services:
     # `devices:` entry.
     networks:
       - proxy
+    # Sonos event callbacks. configuration.yaml sets `advertise_addr` to
+    # backupserver's LAN address, which forwards to here over the tailnet
+    # (sonos-events-tailnet in ../configuration.nix).
+    ports:
+      - "127.0.0.1:1400:1400"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8123/manifest.json || exit 1"]
       interval: 30s
