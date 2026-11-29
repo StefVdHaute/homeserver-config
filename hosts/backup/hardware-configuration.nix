@@ -51,6 +51,9 @@ in
     "console=ttyS0,115200n8"
     "console=ttyAMA0,115200n8"
     "console=tty0"
+    # The data drive's enclosure (ICY BOX IB-1806MT-CU31, JMicron 152d:a583)
+    # stops answering under UAS; `u` makes usb-storage drive it.
+    "usb-storage.quirks=152d:a583:u"
   ];
 
   # /boot is 1G FAT; each generation stages its kernel+initrd (~75MB).
