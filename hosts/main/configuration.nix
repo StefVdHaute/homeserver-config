@@ -156,9 +156,12 @@ in
   # ============================================================
   # Tailscale
   # ============================================================
+  # Exit node: approve it once in the admin console. Accepts backupserver's
+  # route to the Sonos, for Home Assistant.
   services.tailscale = {
-    useRoutingFeatures = "server";
+    useRoutingFeatures = "both";
     authKeyFile = config.age.secrets.tailscale-authkey.path;
+    extraSetFlags = [ "--advertise-exit-node" "--accept-routes" ];
   };
 
   # ============================================================
@@ -192,6 +195,31 @@ in
   # DNS on 0.0.0.0:53. With mutableSettings the web UI owns state after
   # the first run.
   # ============================================================
+  # ============================================================
+  # Music library share for the Sonos (read-only SMB, guest)
+  # ============================================================
+  # The Sonos is on backupserver's LAN; backupserver forwards its LAN port 445
+  # here over the tailnet (sonos-smb-forward in hosts/backup/configuration.nix).
+  # The firewall keeps 445 closed on every other interface.
+  services.samba = {
+    enable = true;
+    openFirewall = false;
+    settings = {
+      global = {
+        "server min protocol" = "SMB2";
+        "map to guest" = "Bad User";
+        "hosts allow" = "100.64.0.0/10 127.0.0.1";
+        "load printers" = "no";
+      };
+      music = {
+        path = "/mnt/data/music/library";
+        "read only" = "yes";
+        "guest ok" = "yes";
+        "force user" = "operator";
+      };
+    };
+  };
+
   services.adguardhome = {
     enable = true;
     openFirewall = false;     # firewall above already opens 53

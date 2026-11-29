@@ -126,6 +126,26 @@
   # `tailnet-forwards` below puts them on the tailnet.
 
   # ============================================================
+  # Sonos music library: the share is on main (services.samba in
+  # hosts/main/configuration.nix). The Sonos adds \\<this host's LAN
+  # address>\music, and this forwards the connection over the tailnet.
+  # ============================================================
+  systemd.services.sonos-smb-forward = {
+    description = "Forward LAN port 445 to the music share on main";
+    after = [ "tailscaled.service" "network-online.target" ];
+    wants = [ "network-online.target" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      ExecStart = "${pkgs.socat}/bin/socat TCP-LISTEN:445,fork,reuseaddr TCP:homeserver:445";
+      DynamicUser = true;
+      AmbientCapabilities = [ "CAP_NET_BIND_SERVICE" ];
+      Restart = "always";
+      RestartSec = "10s";
+    };
+    unitConfig.OnFailure = [ "ntfy-infra-failure@sonos-smb-forward.service" ];
+  };
+
+  # ============================================================
   # Monitoring
   # Exporters for Prometheus on main (hosts/main/monitoring.nix), on
   # 127.0.0.1 only; `tailnet-forwards` below puts them on the tailnet.
@@ -222,11 +242,13 @@
   };
 
   # ============================================================
-  # Tailscale — leaf node, no route advertising
+  # Tailscale — exit node, and subnet router for the Sonos so Home Assistant
+  # on main reaches it. Approve both once in the admin console.
   # ============================================================
   services.tailscale = {
-    useRoutingFeatures = "none";
+    useRoutingFeatures = "server";
     authKeyFile = "/etc/tailscale/authkey";
+    extraSetFlags = [ "--advertise-exit-node" "--advertise-routes=192.168.129.47/32" ];
   };
 
   # ============================================================

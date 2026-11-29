@@ -39,7 +39,7 @@ Start each stack one time, by hand:
 
 ```bash
 cd ~/server_config/hosts/backup
-for svc in socket-proxy portainer-agent music-assistant; do
+for svc in socket-proxy portainer-agent; do
   docker compose -f compose/$svc.yml up -d
 done
 ```
@@ -69,6 +69,14 @@ Full" (host `backupserver`): drive and CPU temperatures, the under-voltage
 alarm, SMART, and the state of the backup drive. The alerts are in
 `hosts/main/monitoring.nix`.
 
+## Sonos music library
+
+The Sonos plays the Navidrome library from a read-only share on main. In the
+Sonos app: Settings > Manage > Music Library > Add Shared Folder, with
+`\\<pi-lan-ip>\music` and no user name or password. The Pi forwards the
+connection to main (`sonos-smb-forward`). The Sonos indexes the library each
+night. It plays FLAC up to 48 kHz: the 96 and 192 kHz files are skipped.
+
 ## Fluidd for the Creality K1C
 
 ```bash
@@ -79,23 +87,6 @@ docker compose -f compose/fluidd.yml up -d --build      # again after a change t
 Fluidd is at `http://backupserver:8080` (tailnet) or `http://<pi-lan-ip>:8080`.
 The printer's address is in `compose/fluidd.yml`: give the printer a DHCP
 reservation.
-
-## Music Assistant for the Sonos
-
-The dashboard is at `http://<pi-lan-ip>:8095` (LAN) or `http://backupserver:8095`
-(tailnet). Give the Pi and the Sonos a DHCP reservation.
-
-First start, in the dashboard:
-
-1. Create the admin account.
-2. Settings > Players: add the **Sonos** provider. It finds the speaker.
-3. Settings > Music: add **OpenSubsonic** with `https://navidrome.<domain>`
-   and a Navidrome account.
-4. Optional: add **Spotify** (Premium account necessary).
-
-If the speaker shows a track but stays silent, it cannot reach the stream.
-Set Settings > Core > Streams > published IP to the Pi's LAN address: the
-default can be the Tailscale or Docker address.
 
 ## Troubleshooting
 
