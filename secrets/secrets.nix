@@ -1,6 +1,6 @@
-# agenix recipient rules. Usage from repo root:
-#   nix run github:ryantm/agenix -- -i ~/.ssh/id_ed25519 \
-#     --rules secrets/secrets.nix -e secrets/<name>.age
+# agenix recipient rules. agenix reads this file from the current directory,
+# so run it from secrets/:
+#   nix run github:ryantm/agenix -- -i ~/.ssh/id_ed25519 -e <name>.age
 let
   strip = s: builtins.replaceStrings [ "\n" ] [ "" ] s;
 

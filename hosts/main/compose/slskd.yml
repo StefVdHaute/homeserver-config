@@ -24,9 +24,8 @@ services:
     environment:
       - TZ=${TZ}
       - SLSKD_REMOTE_CONFIGURATION=true
-      # Web UI login.
-      - SLSKD_USERNAME=admin
-      - SLSKD_PASSWORD=${SLSKD_WEB_PASSWORD}
+      # No own login: Caddy lets only Authelia's `admins` through.
+      - SLSKD_NO_AUTH=true
       # Administrator API key for Soularr (compose/soularr.yml).
       - SLSKD_API_KEY=${SLSKD_API_KEY}
       # Soulseek account; the network creates it on the first login.

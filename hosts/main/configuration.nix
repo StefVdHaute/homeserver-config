@@ -267,6 +267,9 @@ in
       };
       # Blocklists are picked in the setup wizard.
       filters = [ ];
+      # No own login: Caddy lets only Authelia's `admins` through, and the
+      # web UI listens on 127.0.0.1 only.
+      users = [ ];
     };
   };
 

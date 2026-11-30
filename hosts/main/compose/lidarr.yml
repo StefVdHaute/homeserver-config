@@ -16,6 +16,8 @@ services:
       - PGID=100
       # Fixed API key, so Soularr (compose/soularr.yml) can use it.
       - LIDARR__AUTH__APIKEY=${LIDARR_API_KEY}
+      # No own login: Caddy lets only Authelia's `admins` through.
+      - LIDARR__AUTH__METHOD=External
       - TZ=${TZ}
     networks:
       - proxy
