@@ -56,7 +56,7 @@ let
       client_secret = "$pbkdf2-sha512$310000$Yu3vLmi/JkA/G9YU69M2lg$T6VERFC6vdSqpS2Z/qM/ka4A8SN5KqDPRRsPxIZn8M/mGjVE1TmVKSe3X70rQgl4nPNCa76zYKzdNDJB6HNDPw";
       redirect_uris = [ "https://wud.${domain}/auth/oidc/authelia/cb" ];
       authorization_policy = "admins";
-      token_endpoint_auth_method = "client_secret_basic";
+      token_endpoint_auth_method = "client_secret_post";
     }
     {
       client_id = "vaultwarden";

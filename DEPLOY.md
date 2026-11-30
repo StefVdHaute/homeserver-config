@@ -200,12 +200,14 @@ done
 
 ### 6.7 Single sign-on
 
-Authelia (`hosts/main/authelia.nix`) starts with the rebuild. Make your own
-account, select "Reset password?" at `https://auth.<domain>`, and open the
-link that Authelia writes to its notification file:
+Authelia (`hosts/main/authelia.nix`) refuses to start with no users, so it
+fails after the rebuild until you add the first one. Make your own account,
+restart Authelia, select "Reset password?" at `https://auth.<domain>`, and
+open the link that Authelia writes to its notification file:
 
 ```bash
 sudo authelia-add-user <username> <email> "<display name>" admins
+sudo systemctl restart authelia-main
 sudo cat /var/lib/authelia-main/notification.txt
 ```
 
