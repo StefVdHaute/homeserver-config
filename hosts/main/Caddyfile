@@ -51,7 +51,14 @@ home.{$DOMAIN} {
 # Seafile
 seafile.{$DOMAIN} {
 	import acme_tls
-	import secure_headers
+	# secure_headers with a same-origin referrer: with no-referrer the
+	# browser sends `Origin: null` on the login form, and Django refuses it.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+	}
 	reverse_proxy seafile:80
 	request_body {
 		max_size 10G
