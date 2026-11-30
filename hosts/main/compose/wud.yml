@@ -16,6 +16,12 @@ services:
       # (hosts/backup/compose/socket-proxy.yml).
       - WUD_WATCHER_LOCAL_SOCKET=/var/run/docker.sock
       - WUD_WATCHER_BACKUP_HOST=backupserver
+      # Only containers from this repository: each has a wud.tag.include
+      # label. An unlabelled container elsewhere with the same image would
+      # get a tag outside the filter, and the workflow writes it into our
+      # Compose file of that image.
+      - WUD_WATCHER_LOCAL_INCLUDE=label:^wud\.tag\.include=
+      - WUD_WATCHER_BACKUP_INCLUDE=label:^wud\.tag\.include=
       # WUD 9 has no anonymous access. The local admin account is created
       # from these on first start, as the login for when Authelia is down.
       # The password must not contain ':'. Its name must differ from every
