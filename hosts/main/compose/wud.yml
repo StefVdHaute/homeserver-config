@@ -16,23 +16,24 @@ services:
       # (hosts/backup/compose/socket-proxy.yml).
       - WUD_WATCHER_LOCAL_SOCKET=/var/run/docker.sock
       - WUD_WATCHER_BACKUP_HOST=backupserver
-      # WUD 9 has no anonymous access. The admin account is created from
-      # these on first start; manage users afterwards in the UI
-      # (Configuration > Users). The password must not contain ':'.
-      # Same username as the Authelia login (OIDC usernameclaim = email), so
-      # that login lands on this admin account.
-      - WUD_AUTH_ADMIN_USER=${SSO_ADMIN_EMAIL}
+      # WUD 9 has no anonymous access. The local admin account is created
+      # from these on first start, as the login for when Authelia is down.
+      # The password must not contain ':'. Its name must differ from every
+      # Authelia login: WUD refuses an OIDC login whose name belongs to a
+      # local account.
+      - WUD_AUTH_ADMIN_USER=admin
       - WUD_AUTH_ADMIN_PASSWORD=${WUD_ADMIN_PASSWORD}
       # Fixed session secret (>= 32 chars); without it WUD derives one from
       # its version and MAC address, so every upgrade logs everyone out.
       - WUD_AUTH_SESSION_SECRET=${WUD_SESSION_SECRET}
       # Login via Authelia (hosts/main/authelia.nix); callback
-      # https://wud.${DOMAIN}/auth/oidc/authelia/cb. Unknown users get
-      # read-only.
+      # https://wud.${DOMAIN}/auth/oidc/authelia/cb. The group `admins` gets
+      # the admin role; other users get read-only.
       - WUD_PUBLIC_URL=https://wud.${DOMAIN}
       - WUD_AUTH_OIDC_AUTHELIA_DISCOVERY=https://auth.${DOMAIN}/.well-known/openid-configuration
       - WUD_AUTH_OIDC_AUTHELIA_CLIENTID=wud
       - WUD_AUTH_OIDC_AUTHELIA_CLIENTSECRET=${WUD_OIDC_CLIENT_SECRET}
+      - WUD_AUTH_OIDC_AUTHELIA_ADMINGROUP=admins
       # Update notifications to the local ntfy, topic home-updates.
       - WUD_TRIGGER_NTFY_HOME_URL=http://ntfy:80
       - WUD_TRIGGER_NTFY_HOME_TOPIC=home-updates

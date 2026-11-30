@@ -211,8 +211,6 @@ sudo systemctl restart authelia-main
 sudo cat /var/lib/authelia-main/notification.txt
 ```
 
-Use the email from `SSO_ADMIN_EMAIL`.
-
 ### 6.8 AdGuard
 
 Complete the wizard at `https://adguard.<domain>` before 03:00, or the first
