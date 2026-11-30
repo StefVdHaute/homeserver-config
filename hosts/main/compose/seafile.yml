@@ -38,7 +38,7 @@ services:
     networks:
       - seafile-backend
 
-  # Keeps the tsidp OAuth block in seahub_settings.py (which lives in the data
+  # Keeps the Authelia OAuth block in seahub_settings.py (which lives in the data
   # volume) in sync with this file. Runs on each `compose up`; needs an
   # initialised Seafile, so on a brand-new install run `up -d` again after
   # the first start, then `docker restart seafile` to load the block.
@@ -57,26 +57,30 @@ services:
           echo "no seahub_settings.py yet (first start); run compose up again afterwards"
           exit 0
         fi
-        sed -i '/^# BEGIN tsidp-oauth/,/^# END tsidp-oauth/d' "$$f"
+        sed -i '/^# BEGIN \(tsidp\|authelia\)-oauth/,/^# END \(tsidp\|authelia\)-oauth/d' "$$f"
         cat >> "$$f" <<'EOF'
-        # BEGIN tsidp-oauth (written by seafile-init, hosts/main/compose/seafile.yml; edits are overwritten)
+        # BEGIN authelia-oauth (written by seafile-init, hosts/main/compose/seafile.yml; edits are overwritten)
         import os as _os
-        if _os.environ.get('SEAFILE_OAUTH_CLIENT_ID'):
+        if _os.environ.get('SEAFILE_OAUTH_CLIENT_SECRET'):
             ENABLE_OAUTH = True
-            OAUTH_PROVIDER = 'tsidp'
-            OAUTH_CLIENT_ID = _os.environ['SEAFILE_OAUTH_CLIENT_ID']
+            OAUTH_PROVIDER = 'authelia'
+            OAUTH_CLIENT_ID = 'seafile'
             OAUTH_CLIENT_SECRET = _os.environ['SEAFILE_OAUTH_CLIENT_SECRET']
             OAUTH_REDIRECT_URL = 'https://%s/oauth/callback/' % _os.environ['SEAFILE_SERVER_HOSTNAME']
-            OAUTH_AUTHORIZATION_URL = _os.environ['TSIDP_ISSUER'] + '/authorize'
-            OAUTH_TOKEN_URL = _os.environ['TSIDP_ISSUER'] + '/token'
-            OAUTH_USER_INFO_URL = _os.environ['TSIDP_ISSUER'] + '/userinfo'
+            OAUTH_AUTHORIZATION_URL = _os.environ['AUTHELIA_URL'] + '/api/oidc/authorization'
+            OAUTH_TOKEN_URL = _os.environ['AUTHELIA_URL'] + '/api/oidc/token'
+            OAUTH_USER_INFO_URL = _os.environ['AUTHELIA_URL'] + '/api/oidc/userinfo'
             OAUTH_SCOPE = ['openid', 'email', 'profile']
-            # Links a login to the Seafile account with that email (the admin
-            # uses the tsidp email, SEAFILE_ADMIN_EMAIL in .env).
-            OAUTH_ATTRIBUTE_MAP = {'email': (True, 'email'), 'name': (False, 'name')}
-        # END tsidp-oauth
+            # The Authelia username identifies the Seafile account (table
+            # social_auth_usersocialauth in seahub_db, provider 'authelia').
+            OAUTH_ATTRIBUTE_MAP = {
+                'preferred_username': (True, 'uid'),
+                'email': (False, 'contact_email'),
+                'name': (False, 'name'),
+            }
+        # END authelia-oauth
         EOF
-        echo "tsidp OAuth block written"
+        echo "Authelia OAuth block written"
 
   seafile:
     # 14.0 was still a beta when adopted (2026-11-08); 13.0 stays maintained.
@@ -107,9 +111,8 @@ services:
       - REDIS_HOST=seafile-redis
       - REDIS_PORT=6379
       - REDIS_PASSWORD=${SEAFILE_REDIS_PASSWORD}
-      # Read by the tsidp-oauth block in seahub_settings.py (seafile-init).
-      - TSIDP_ISSUER=${TSIDP_ISSUER}
-      - SEAFILE_OAUTH_CLIENT_ID=${SEAFILE_OAUTH_CLIENT_ID}
+      # Read by the authelia-oauth block in seahub_settings.py (seafile-init).
+      - AUTHELIA_URL=https://auth.${DOMAIN}
       - SEAFILE_OAUTH_CLIENT_SECRET=${SEAFILE_OAUTH_CLIENT_SECRET}
     networks:
       - proxy

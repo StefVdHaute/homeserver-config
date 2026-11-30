@@ -2,8 +2,9 @@
 #
 #   grafana.DOMAIN  Grafana: "Server health (R720)" (iDRAC summary, sensors,
 #                   PSUs, power, event log, SMART, RAID, ECC) plus the
-#                   community "Node Exporter Full" dashboard, and "Backup
-#                   server (Pi)".
+#                   community "Node Exporter Full" dashboard, "Backup
+#                   server (Pi)", and the smart-meter dashboard "P1 Smart
+#                   Meter" on TimescaleDB (compose/energy.yml).
 #
 # Prometheus scrapes node_exporter, ipmi_exporter (local BMC via /dev/ipmi0)
 # and smartctl_exporter here, and node_exporter and smartctl_exporter on
@@ -20,7 +21,7 @@
 #
 # Ports (all on the host): AdGuard 3000, Grafana 3001, Prometheus 9092,
 # Alertmanager 9093, node 9100, ipmi 9290, smartctl 9633, alertmanager-ntfy
-# 8000. Caddy (container on the `proxy` network) reaches Grafana and
+# 8000; TimescaleDB (container) 5432; Authelia (./authelia.nix) 9091. Caddy (container on the `proxy` network) reaches Grafana and
 # AdGuard via host.docker.internal; the firewall only
 # opens those ports on the proxy bridge (`br-proxy`, see DEPLOY.md 6.6) and on
 # the trusted tailscale0.
@@ -30,11 +31,8 @@
 let
   domain = siteConfig.acmeDomain;
 
-  # tsidp (./tsidp.nix) on the tailnet; the tailnet name comes from site.nix.
-  idp = "https://idp.${siteConfig.tailnet}";
-  # tsidp rewrites GitHub logins in the email claim to
-  # <user>@github.<idp host> (realishEmail), so match that form.
-  grafanaAdminEmail = "StefVdHaute@github.idp.${siteConfig.tailnet}";
+  # Authelia (./authelia.nix).
+  idp = "https://auth.${domain}/api/oidc";
 
   ports = {
     adguard = config.services.adguardhome.port;
@@ -187,6 +185,7 @@ let
     cp ${serverHealthJson} $out/server-health.json
     cp ${backupHealthJson} $out/backup-health.json
     cp ${nodeExporterFullJson} $out/node-exporter-full.json
+    cp ${./dashboards/p1-energy.json} $out/p1-energy.json
   '';
 in
 {
@@ -194,9 +193,11 @@ in
   # Secrets
   # ============================================================
   age.secrets = {
+    # Same password as ENERGY_DB_PASSWORD in .env.
+    energy-db-password = { file = ../../secrets/energy-db-password.age; owner = "grafana"; };
     grafana-secret-key = { file = ../../secrets/grafana-secret-key.age; owner = "grafana"; };
     grafana-admin-password = { file = ../../secrets/grafana-admin-password.age; owner = "grafana"; };
-    # OIDC client secret from tsidp's dynamic client registration.
+    # The client secret; its digest is in ./authelia.nix.
     grafana-oidc-secret = { file = ../../secrets/grafana-oidc-secret.age; owner = "grafana"; };
   };
 
@@ -347,43 +348,38 @@ in
       };
       security = {
         secret_key = "$__file{${config.age.secrets.grafana-secret-key.path}}";
-        # The local admin is the same account as the tsidp login (matched by
-        # email, see auth.oauth_allow_insecure_email_lookup). Only applied
-        # when Grafana creates its database.
+        # Only applied when Grafana creates its database.
         admin_user = "stefvdhaute";
-        admin_email = grafanaAdminEmail;
         admin_password = "$__file{${config.age.secrets.grafana-admin-password.path}}";
         cookie_secure = true;
         disable_gravatar = true;
       };
       users.allow_sign_up = false;
 
-      # Link a tsidp login to the existing user with the same email (the
-      # local admin). Safe here: tsidp derives the email from the Tailscale
-      # login and only tailnet members can reach it.
+      # Link an Authelia login to the existing user with the same email.
+      # Safe here: only the operator sets the emails in Authelia's user file.
       auth.oauth_allow_insecure_email_lookup = true;
 
-      # "Sign in with Tailscale" via tsidp. The local admin login stays
-      # available as a fallback (no auto_login, login form kept).
+      # "Sign in with Authelia". The local admin login stays available as
+      # a fallback (no auto_login, login form kept).
       "auth.generic_oauth" = {
         enabled = true;
-        name = "Tailscale";
+        name = "Authelia";
         # Creates the Grafana user on first OIDC login (the sign-up form
-        # stays off). Only autogroup:member can reach tsidp.
+        # stays off). Authelia lets only the group `admins` through.
         allow_sign_up = true;
-        # Registered with tsidp's /register; the ID isn't secret.
-        client_id = "86556cec5789edfcd1466130398317d1";
+        client_id = "grafana";
         client_secret = "$__file{${config.age.secrets.grafana-oidc-secret.path}}";
-        scopes = "openid email profile";
-        auth_url = "${idp}/authorize";
+        scopes = "openid email profile groups";
+        auth_url = "${idp}/authorization";
         token_url = "${idp}/token";
         api_url = "${idp}/userinfo";
-        auth_style = "InHeader";        # registered as client_secret_basic
+        auth_style = "InHeader";        # client_secret_basic
         use_pkce = true;
         email_attribute_path = "email";
-        login_attribute_path = "username";
+        login_attribute_path = "preferred_username";
         name_attribute_path = "name";
-        role_attribute_path = "email == '${grafanaAdminEmail}' && 'Admin' || 'Viewer'";
+        role_attribute_path = "contains(groups[*], 'admins') && 'Admin' || 'Viewer'";
       };
 
       analytics = {
@@ -403,6 +399,19 @@ in
         url = "http://127.0.0.1:${toString ports.prometheus}";
         isDefault = true;
         jsonData.timeInterval = "30s";
+      } {
+        name = "TimescaleDB";
+        uid = "timescaledb";
+        type = "postgres";
+        url = "127.0.0.1:5432";
+        user = "energy";
+        jsonData = {
+          database = "energy";
+          sslmode = "disable";
+          postgresVersion = 1600;
+          timescaledb = true;
+        };
+        secureJsonData.password = "$__file{${config.age.secrets.energy-db-password.path}}";
       } ];
       dashboards.settings.providers = [ {
         name = "homeserver";
@@ -411,6 +420,23 @@ in
         allowUiUpdates = false;
       } ];
     };
+  };
+
+  # ============================================================
+  # TimescaleDB for p1-collector on backupserver
+  # ============================================================
+  # compose/energy.yml publishes the database on 127.0.0.1 only. tailscaled
+  # forwards tailnet port 5432 to it and keeps that forward in its state.
+  systemd.services.energy-db-tailnet = {
+    description = "Forward tailnet port 5432 to TimescaleDB";
+    after = [ "tailscaled.service" ];
+    wants = [ "tailscaled.service" ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.tailscale}/bin/tailscale serve --bg --tcp 5432 tcp://127.0.0.1:5432";
+    };
+    unitConfig.OnFailure = [ "ntfy-infra-failure@energy-db-tailnet.service" ];
   };
 
   # ============================================================

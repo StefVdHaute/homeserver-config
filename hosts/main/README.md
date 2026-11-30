@@ -7,11 +7,77 @@ First install: [`DEPLOY.md`](../../DEPLOY.md). Loss and rollback:
 
 `https://home.DOMAIN` links to all of them: `seafile`, `vaultwarden`,
 `joplin`, `homeassistant`, `navidrome`, `lidarr`, `slskd`, `portainer`, `wud`,
-`ntfy`, `grafana` and `adguard`, each at `<name>.DOMAIN`. tsidp is its own
-tailnet device at `https://idp.<tailnet>.ts.net`.
+`ntfy`, `grafana` and `adguard`, each at `<name>.DOMAIN`. Fluidd is on
+backupserver (`hosts/backup/README.md`).
 
-Each app with "Sign in with Tailscale" keeps a local admin login as a
-fallback. Joplin's admin is `admin@localhost` with `JOPLIN_ADMIN_PASSWORD`.
+## Accounts
+
+Authelia at `https://auth.DOMAIN` holds the accounts. Which app uses it, and
+which group may open it, is in `authelia.nix`. Navidrome, Home Assistant,
+Joplin and ntfy have their own logins: their phone and desktop clients cannot
+pass a login page.
+
+Add a user (groups: `seafile`, `vaultwarden`; `admins` for everything):
+
+```bash
+sudo authelia-add-user <username> <email> "<display name>" [group...]
+```
+
+The user then opens `https://auth.DOMAIN` and selects "Reset password?".
+Authelia sends no email: it writes the message with the link to a file. Read
+it with `sudo cat /var/lib/authelia-main/notification.txt` and send the link
+to that person. Each new request replaces the file. A forgotten password
+goes the same way.
+
+To change groups or remove a user, edit `/var/lib/authelia-main/users.yml`;
+Authelia reloads it. A guest also needs the shares from "Guest access" below.
+
+When Authelia is down, each app still has a local admin login.
+
+## Guest access
+
+Guests never get a share of `homeserver`. The tailnet node `guest`
+(`compose/guest.yml`) serves only the sites in `Caddyfile.guest`: `auth`,
+`navidrome`, `seafile`, `homeassistant` and `vaultwarden`. A guest opens
+`https://<name>.DOMAIN` like you do. A guest reaches the login page of each
+of these sites; the accounts decide who can use which one.
+
+First start:
+
+1. In the Tailscale access policy, add `tag:guests` to `tagOwners` and this
+   grant:
+
+   ```json
+   { "src": ["autogroup:shared"], "dst": ["tag:guests"], "ip": ["tcp:443"] }
+   ```
+
+2. In the admin console, make an OAuth client with the scope `auth_keys`
+   (write) and the tag `tag:guests`. Put its secret in `.env` as
+   `TS_GUEST_OAUTH_SECRET`. The secret does not expire.
+3. `docker compose --env-file .env -f compose/guest.yml up -d`
+4. `sudo systemctl start guest-dns` writes the A record of each guest site
+   at deSEC (`guest-dns.nix`; it also runs every hour). From then on those
+   names go through the guest node for every device, yours too.
+
+Add a guest: share the machine `guest` in the admin console; the guest
+accepts one invite. Then add the guest in Authelia ("Accounts" above) with
+the groups for Seafile and Vaultwarden. Navidrome and Home Assistant need an
+account in the app.
+
+Add a site: add a block in `Caddyfile.guest`, then run
+`docker restart caddy-guest` and `sudo systemctl start guest-dns`. Remove a
+site: remove its block, restart, and delete its A record at deSEC by hand;
+`guest-dns` never deletes one.
+
+After `up -d` recreates the `ts-guest` container, run it again with
+`--force-recreate caddy-guest`.
+
+## Energy data
+
+`p1-collector` on backupserver (`~/p1-collector`, not in this repository)
+reads the smart meter and writes to the `timescaledb` container here, at
+port 5432 of this host's tailnet address (`tailscale serve status`). Grafana shows it in "P1 Smart Meter"; change it in
+`dashboards/p1-energy.json`, not in the UI.
 
 ## Daily schedule
 
@@ -55,7 +121,7 @@ sudo journalctl -u restic-backups-main.service
 ```
 
 One snapshot holds the Docker volumes, the Seafile data and the AdGuard Home
-and tsidp state. Retention is 7 daily, 4 weekly and 6 monthly snapshots.
+state. Retention is 7 daily, 4 weekly and 6 monthly snapshots.
 
 ## Alerts
 

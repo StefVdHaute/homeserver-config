@@ -22,6 +22,22 @@
 	}
 }
 
+# Login from Authelia for an app without OIDC; hosts/main/authelia.nix lists
+# those apps.
+(authelia) {
+	forward_auth host.docker.internal:9091 {
+		uri /api/authz/forward-auth
+		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+	}
+}
+
+# Authelia on the host (hosts/main/authelia.nix): accounts and login.
+auth.{$DOMAIN} {
+	import acme_tls
+	import secure_headers
+	reverse_proxy host.docker.internal:9091
+}
+
 # Static homepage linking to every service (hosts/main/homepage/).
 # `templates` fills in {{env "DOMAIN"}} in the links.
 home.{$DOMAIN} {
@@ -67,6 +83,7 @@ navidrome.{$DOMAIN} {
 lidarr.{$DOMAIN} {
 	import acme_tls
 	import secure_headers
+	import authelia
 	reverse_proxy lidarr:8686
 }
 
@@ -74,6 +91,7 @@ lidarr.{$DOMAIN} {
 slskd.{$DOMAIN} {
 	import acme_tls
 	import secure_headers
+	import authelia
 	reverse_proxy slskd:5030
 }
 
@@ -117,5 +135,6 @@ grafana.{$DOMAIN} {
 adguard.{$DOMAIN} {
 	import acme_tls
 	import secure_headers
+	import authelia
 	reverse_proxy host.docker.internal:3000
 }

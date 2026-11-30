@@ -8,6 +8,7 @@
 
 - [ ] Sonos and high-rate FLAC: about a quarter of the library is 24-bit 96 or 192 kHz, which the Sonos probably does not play from the share (limit is 48 kHz). Check which tracks it skips; if it matters, convert those to 48 kHz into a separate folder for the share.
 - [ ] Sonos share login: the `music` share on main is guest and read-only. Confirm the Sonos accepts SMB2 guest access; if not, add a Samba user for it.
+- [ ] Remove tsidp when every app logs in through Authelia: `hosts/main/tsidp.nix` and its import, the two `/var/lib/private/tsidp` lines in the restic job, `tailnet` in `site.nix`, the tsidp lines in `DEPLOY.md` section 1, and the `idp` device plus `tag:tsidp` in the Tailscale admin console.
 - [ ] Monitoring/alerting: deployed 2026-11-08 (`hosts/main/monitoring.nix`, Grafana + Prometheus + IPMI/SMART exporters + alerts to ntfy; Cockpit removed). Tested: all 5 scrape targets up, 36/40 dashboard queries return data. Open: dashboard fixes (exporter 1.10.1 metric names `ipmi_dcmi_power_consumption_watts` / `ipmi_sel_logs_count`, RAID query needs `ignoring(state)`, ECC query labelset error), `IpmiSensorCritical` fires for absent "Presence" sensors (55, 84, 86, 87) and should exclude them, subscribe a phone to ntfy and send a test alert.
 - [ ] Log viewer (e.g. Dozzle)
 - [ ] Uptime monitoring (Uptime Kuma / Gatus) — ideally on the Pi so it probes main from outside and catches network-side failures main can't self-report

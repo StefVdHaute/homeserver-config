@@ -1,0 +1,52 @@
+# =============================================================
+# Guest vhosts, served by caddy-guest on the tailnet node `guest`
+# (compose/guest.yml). Only the sites in this file are open to guests.
+#
+# Each site needs an A record at deSEC that points to the tailnet address of
+# `guest`; it overrides the wildcard record. ./guest-dns.nix reads the site
+# names from this file and writes the records.
+#
+# Add a site: one block here, `docker restart caddy-guest`, then
+# `sudo systemctl start guest-dns`.
+# =============================================================
+
+{
+	# Nothing uses the admin API: a new cert or config is a container restart.
+	admin off
+}
+
+# import guest <upstream>
+(guest) {
+	tls /etc/caddy/certs/cert.pem /etc/caddy/certs/key.pem
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+	}
+	reverse_proxy {args[0]}
+	request_body {
+		max_size 10G
+	}
+}
+
+# Every guest needs this one: the Seafile and Vaultwarden logins go to it.
+auth.{$DOMAIN} {
+	import guest host.docker.internal:9091
+}
+
+navidrome.{$DOMAIN} {
+	import guest navidrome:4533
+}
+
+seafile.{$DOMAIN} {
+	import guest seafile:80
+}
+
+homeassistant.{$DOMAIN} {
+	import guest homeassistant:8123
+}
+
+vaultwarden.{$DOMAIN} {
+	import guest vaultwarden:80
+}

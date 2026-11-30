@@ -13,6 +13,9 @@ in
     ./storage.nix
     ./monitoring.nix
     ./tsidp.nix
+    ./authelia.nix
+    ./portainer-oauth.nix
+    ./guest-dns.nix
     ../../modules/common.nix
     ../../modules/alerts.nix
     ../../modules/compose-update.nix
@@ -76,12 +79,16 @@ in
   # Shared by acme and the Caddy container; GID matches compose `group_add: ["2100"]`.
   users.groups.caddy-certs.gid = 2100;
 
-  # Caddy reads certs only at startup, so restart it after each renewal.
+  # Caddy reads certs only at startup, so restart it after each renewal:
+  # `caddy` and `caddy-guest` (compose/guest.yml).
   systemd.services.caddy-reload-certs = {
     description = "Restart Caddy after ACME cert renewal";
+    path = [ pkgs.docker ];
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = "${pkgs.docker}/bin/docker restart caddy";
+      ExecStart = pkgs.writeShellScript "caddy-reload-certs" ''
+        docker ps -q --filter name=^caddy | xargs docker restart
+      '';
     };
   };
 
@@ -289,6 +296,8 @@ in
       # symlink, so back up the real path. After a restore systemd re-owns the
       # files to the service's dynamic UID on its next start.
       "/var/lib/private/AdGuardHome"
+      # Authelia's users and sessions (hosts/main/authelia.nix).
+      "/var/lib/authelia-main"
       # tsidp's node identity, OIDC signing key and registered clients
       # (hosts/main/tsidp.nix). Without it a rebuild needs a new auth key and
       # every app's OIDC client re-registered.

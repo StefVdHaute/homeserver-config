@@ -1,0 +1,78 @@
+# Guest access: the tailnet node `guest` serves the guest vhosts
+# (../Caddyfile.guest) and nothing else. A guest gets a share of `guest` in
+# the Tailscale admin console; `homeserver` itself is never shared, so a guest
+# reaches neither the host (SSH, DNS) nor a vhost of the main Caddy. Who may
+# use which guest service is a matter of accounts: Authelia groups and the
+# accounts in the apps.
+#
+# ts-guest is the tailnet node; caddy-guest lives in its network namespace
+# and listens on the node's tailnet address, with the wildcard cert.
+#
+# Recreating ts-guest gives it a new namespace; recreate caddy-guest too.
+
+services:
+  ts-guest:
+    image: tailscale/tailscale:v1.104.7
+    container_name: ts-guest
+    labels:
+      - wud.tag.include=^v\d+\.\d+\.\d+$$
+    restart: unless-stopped
+    environment:
+      # OAuth client secret, used only until the node state exists in the
+      # volume. It registers the node with the tag below.
+      TS_AUTHKEY: "${TS_GUEST_OAUTH_SECRET}?ephemeral=false&preauthorized=true"
+      TS_EXTRA_ARGS: --advertise-tags=tag:guests
+      TS_HOSTNAME: guest
+      TS_STATE_DIR: /var/lib/tailscale
+      # Kernel networking: a tailscale0 interface in this namespace.
+      TS_USERSPACE: "false"
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    # Authelia runs on the host (hosts/main/authelia.nix).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ts_guest_state:/var/lib/tailscale
+    networks:
+      - proxy
+    healthcheck:
+      test: ["CMD-SHELL", "tailscale status --peers=false > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  caddy-guest:
+    image: caddy:2.11.9-alpine
+    container_name: caddy-guest
+    labels:
+      - wud.tag.include=^2\.\d+\.\d+-alpine$$
+    restart: unless-stopped
+    network_mode: service:ts-guest
+    depends_on:
+      - ts-guest
+    volumes:
+      - ../Caddyfile.guest:/etc/caddy/Caddyfile:ro
+      # Wildcard cert from NixOS security.acme; DOMAIN must match site.acmeDomain.
+      - /var/lib/acme/${DOMAIN}:/etc/caddy/certs:ro
+    # caddy-certs GID, to read the 0640 cert files.
+    group_add:
+      - "2100"
+    environment:
+      DOMAIN: ${DOMAIN}
+      TZ: ${TZ}
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 443 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  ts_guest_state:
+
+networks:
+  proxy:
+    external: true

@@ -60,7 +60,9 @@ $AGENIX -e <name>.age        # opens $EDITOR
 | `operator-password.age` | Output of `mkpasswd -m sha-512`: the sudo password on main |
 | `grafana-secret-key.age`, `grafana-admin-password.age` | A random string each |
 | `portainer-admin-password.age` | The plaintext of the Portainer admin password |
-| `grafana-oidc-secret.age`, `portainer-oidc-secret.age` | Client secrets from tsidp (section 6.7). Encrypt a placeholder until then. |
+| `grafana-oidc-secret.age`, `portainer-oidc-secret.age` | `openssl rand -hex 32` each; the digests go into `oidcClients` in `hosts/main/authelia.nix` |
+| `authelia-jwt-secret.age`, `authelia-session-secret.age`, `authelia-storage-key.age`, `authelia-oidc-hmac-secret.age` | `openssl rand -hex 32` each |
+| `authelia-oidc-issuer-key.age` | `authelia crypto pair rsa generate --bits 4096`, the private key |
 
 Save `RESTIC_PASSWORD` in a password manager that main does not host
 (`RECOVERY.md` says why).
@@ -191,23 +193,23 @@ docker network create -o com.docker.network.bridge.name=br-proxy proxy
 docker compose --env-file .env -f compose/caddy.yml up -d
 sudo nixos-rebuild switch --flake ~/server_config#main
 
-for svc in seafile vaultwarden joplin portainer ntfy wud homeassistant navidrome lidarr slskd soularr; do
+for svc in seafile vaultwarden joplin portainer ntfy wud homeassistant navidrome lidarr slskd soularr energy; do
   docker compose --env-file .env -f compose/$svc.yml up -d
 done
 ```
 
 ### 6.7 Single sign-on
 
-Register one client per app with tsidp. The callback URL of each app is in a
-comment next to its OIDC settings:
+Authelia (`hosts/main/authelia.nix`) starts with the rebuild. Make your own
+account, select "Reset password?" at `https://auth.<domain>`, and open the
+link that Authelia writes to its notification file:
 
 ```bash
-curl -X POST https://idp.<tailnet>.ts.net/register \
-  -d '{"client_name":"<app>","redirect_uris":["<callback>"]}'
+sudo authelia-add-user <username> <email> "<display name>" admins
+sudo cat /var/lib/authelia-main/notification.txt
 ```
 
-The WUD, Vaultwarden and Seafile clients go into `.env`. The Grafana and
-Portainer secrets go into their `.age` files; then rebuild main.
+Use the email from `SSO_ADMIN_EMAIL`.
 
 ### 6.8 AdGuard
 
@@ -219,7 +221,7 @@ pick the blocklists.
 
 ```bash
 # Each line must be 200, 302 or 401, not a TLS error.
-for svc in home seafile vaultwarden joplin portainer wud ntfy homeassistant adguard grafana; do
+for svc in home auth seafile vaultwarden joplin portainer wud ntfy homeassistant adguard grafana; do
   printf '%-14s ' "$svc"; curl -sSI "https://$svc.<domain>/" | head -1
 done
 
