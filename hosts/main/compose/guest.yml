@@ -26,6 +26,8 @@ services:
       TS_STATE_DIR: /var/lib/tailscale
       # Kernel networking: a tailscale0 interface in this namespace.
       TS_USERSPACE: "false"
+      # The image's legacy iptables cannot use the host kernel's tables.
+      TS_DEBUG_FIREWALL_MODE: nftables
     devices:
       - /dev/net/tun:/dev/net/tun
     cap_add:
