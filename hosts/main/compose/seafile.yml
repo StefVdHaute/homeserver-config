@@ -61,6 +61,9 @@ services:
         cat >> "$$f" <<'EOF'
         # BEGIN authelia-oauth (written by seafile-init, hosts/main/compose/seafile.yml; edits are overwritten)
         import os as _os
+        # The login form posts through Caddy; Django refuses the POST unless
+        # the public origin is trusted.
+        CSRF_TRUSTED_ORIGINS = ['https://%s' % _os.environ['SEAFILE_SERVER_HOSTNAME']]
         if _os.environ.get('SEAFILE_OAUTH_CLIENT_SECRET'):
             ENABLE_OAUTH = True
             OAUTH_PROVIDER = 'authelia'
