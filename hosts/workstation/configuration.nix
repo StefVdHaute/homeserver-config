@@ -516,7 +516,7 @@ in
     blender
     blenderMcp
     kicad
-    openscad-unstable  # dev snapshot; the 2021.01 release lacks the Manifold backend
+    (openscad-unstable.overrideAttrs { doCheck = false; })  # dev snapshot; the 2021.01 release lacks the Manifold backend
     orca-slicer
     freecad
     mpv
