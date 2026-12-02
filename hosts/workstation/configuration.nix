@@ -428,9 +428,6 @@ in
       "discord"
       "discord-unwrapped"
       "spotify"
-      "clion"
-      "pycharm"
-      "webstorm"
       "steam"
       "steam-unwrapped"
       "steam-run"
@@ -495,9 +492,6 @@ in
     claude-code
     glab               # forge-status (the bar's code review): `glab auth login`
     gh                 # forge-status: `gh auth login`
-    jetbrains.clion
-    jetbrains.pycharm
-    jetbrains.webstorm
 
     # System tools
     sbctl              # inspect/verify the Secure Boot chain: sbctl status|verify
