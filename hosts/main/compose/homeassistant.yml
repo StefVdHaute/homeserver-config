@@ -80,7 +80,7 @@ services:
 
   homeassistant:
     # No major-only tags upstream; WUD flags newer releases.
-    image: ghcr.io/home-assistant/home-assistant:2026.11.3
+    image: ghcr.io/home-assistant/home-assistant:2026.12.0
     container_name: homeassistant
     labels:
       - wud.tag.include=^\d{4}\.\d+\.\d+$$
