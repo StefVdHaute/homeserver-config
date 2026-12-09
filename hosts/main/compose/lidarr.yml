@@ -1,6 +1,6 @@
 services:
   lidarr:
-    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls51
+    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls52
     container_name: lidarr
     labels:
       - wud.tag.include=^\d+\.\d+\.\d+\.\d+-ls\d+$$
