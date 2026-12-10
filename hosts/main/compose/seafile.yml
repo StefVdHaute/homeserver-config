@@ -88,7 +88,7 @@ services:
 
   seafile:
     # 14.0 was still a beta when adopted (2026-11-08); 13.0 stays maintained.
-    image: seafileltd/seafile-mc:14.0.11
+    image: seafileltd/seafile-mc:14.0.12
     container_name: seafile
     labels:
       - wud.tag.include=^\d+\.\d+\.\d+$$
