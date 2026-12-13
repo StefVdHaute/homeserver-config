@@ -2,7 +2,7 @@
   description = "Home server config — main (x86_64 homeserver) + backup (aarch64 Raspberry Pi) + workstation (x86_64 Framework 16)";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     # Workstation only. Roll forward: `nix flake update nixpkgs-unstable`.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -55,10 +55,7 @@
   in {
     nixosConfigurations = {
       main = nixpkgs.lib.nixosSystem {
-        # tsidp comes from unstable (26.05's is too old); see hosts/main/tsidp.nix.
-        specialArgs = specialArgs // {
-          pkgsUnstable = nixpkgs-unstable.legacyPackages.x86_64-linux;
-        };
+        inherit specialArgs;
         system = "x86_64-linux";
         modules = [
           agenix.nixosModules.default

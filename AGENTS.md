@@ -7,7 +7,7 @@ NixOS flake for three hosts: `main` (hostname `homeserver`, Dell R720),
 ## Where things are
 
 - `flake.nix`: the three `nixosConfigurations`. `main` and `backup` use
-  `nixos-26.05`; `workstation` uses `nixos-unstable`.
+  `nixos-26.11`; `workstation` uses `nixos-unstable`.
 - `modules/common.nix`: baseline for all hosts. `modules/alerts.nix`: the
   `ntfyNotify` helper, smartd and the failure notifiers, for `main` and `backup`.
 - `hosts/<host>/`: one directory per host. The design rationale is in the

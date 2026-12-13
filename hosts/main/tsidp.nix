@@ -3,9 +3,8 @@
 # services.tsidp) and joins the tailnet itself through tsnet as
 # idp.<tailnet>.ts.net, with its own Let's Encrypt cert. Not behind Caddy.
 #
-# Package from nixos-unstable: 26.05 ships 0.0.12, which misses five months
-# of security updates and some login fixes. Upstream is experimental
-# (pre-1.0), so every app keeps its local admin login as a fallback.
+# Upstream is experimental (pre-1.0), so every app keeps its local admin
+# login as a fallback.
 #
 # Tailscale access policy needs: tag:tsidp in tagOwners, and a grant with
 # app "tailscale.com/cap/tsidp" (allow_admin_ui, allow_dcr) for
@@ -20,12 +19,11 @@
 # holding TS_AUTH_KEY=<new key with tag:tsidp>, and delete the old offline
 # "idp" device in the admin console first so the name stays "idp".
 
-{ pkgsUnstable, ... }:
+{ ... }:
 
 {
   services.tsidp = {
     enable = true;
-    package = pkgsUnstable.tsidp;
     settings.hostName = "idp";
   };
 }
