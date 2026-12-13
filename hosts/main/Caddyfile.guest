@@ -9,7 +9,6 @@
 # Add a site: one block here, `docker restart caddy-guest`, then
 # `sudo systemctl start guest-dns`.
 # =============================================================
-
 {
 	# Nothing uses the admin API: a new cert or config is a container restart.
 	admin off
