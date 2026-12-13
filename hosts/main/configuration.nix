@@ -71,6 +71,9 @@ in
     domain = site.acmeDomain;
     extraDomainNames = [ "*.${site.acmeDomain}" ];
     dnsProvider = "desec";
+    # deSEC publishes a new record on all its servers only after some
+    # minutes, so wait a fixed time before Let's Encrypt validates.
+    extraLegoFlags = [ "--dns.propagation.wait" "180s" ];
     environmentFile = config.age.secrets.acme-credentials.path;
     group = "caddy-certs";
     reloadServices = [ "caddy-reload-certs.service" ];
