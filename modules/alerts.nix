@@ -12,14 +12,25 @@ let
   hasUrl     = cfg.ntfy.url     != null;
   hasUrlFile = cfg.ntfy.urlFile != null;
 
+  # One empty file per sent message, named by the hash of the message.
+  stampDir = "/run/ntfy-notify";
+  dedupMinutes = 360;
+
   # `ntfyNotify <topic> <priority> <title> <message>`
   # The base URL is the `url` literal or read from `urlFile` at run time;
   # `tr -d '\n'` strips the file's trailing newline, which curl rejects.
+  # A message identical to one sent in the last `dedupMinutes` is logged, not
+  # sent: a restart loop or a periodic check then alerts once per window.
   ntfyNotifyPkg = pkgs.writeShellApplication {
     name = "ntfy-notify";
-    runtimeInputs = [ pkgs.curl pkgs.coreutils ];
+    runtimeInputs = [ pkgs.curl pkgs.coreutils pkgs.findutils ];
     text = ''
       topic="$1"; priority="$2"; title="$3"; message="$4"
+      stamp="${stampDir}/$(printf '%s\0%s\0%s' "$topic" "$title" "$message" | sha256sum | cut -d' ' -f1)"
+      if [ -n "$(find "$stamp" -mmin -${toString dedupMinutes} 2>/dev/null)" ]; then
+        echo "ntfy-notify: duplicate within ${toString dedupMinutes} min, not sent: $topic: $title: $message" >&2
+        exit 0
+      fi
       ${if hasUrl
         then ''base="${cfg.ntfy.url}"''
         else ''base="$(tr -d '\n' < ${toString cfg.ntfy.urlFile})"''
@@ -30,6 +41,7 @@ let
         -H "Title: $title" \
         -d "$message" \
         "$base/$topic" >/dev/null
+      touch "$stamp" || echo "ntfy-notify: cannot write $stamp" >&2
     '';
   };
   ntfyNotify = "${ntfyNotifyPkg}/bin/ntfy-notify";
@@ -105,6 +117,9 @@ in
 
       # Expose the helper to host configs for inline use.
       _module.args.ntfyNotify = ntfyNotify;
+
+      # World-writable: the helper also runs as non-root users.
+      systemd.tmpfiles.rules = [ "d ${stampDir} 1777 root root 1d" ];
 
       # Templated failure notifiers; each host wires `OnFailure` → the one
       # it needs.
