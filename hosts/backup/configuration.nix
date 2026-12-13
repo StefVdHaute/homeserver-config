@@ -187,6 +187,9 @@ in
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
       Type = "oneshot";
+      # At boot tailscaled runs before its backend is ready for `serve`.
+      ExecStartPre = "${pkgs.tailscale}/bin/tailscale wait";
+      TimeoutStartSec = 120;
       ExecStart = map
         (port: "${pkgs.tailscale}/bin/tailscale serve --bg --tcp ${toString port} tcp://127.0.0.1:${toString port}")
         [
