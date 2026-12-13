@@ -8,7 +8,7 @@
 #
 # OIDC apps: Grafana, Portainer, WUD, Vaultwarden, Seafile (oidcClients).
 # Apps without OIDC get the login from Caddy (`import authelia` in the
-# Caddyfile): Lidarr, slskd, AdGuard Home (forwardAuthApps).
+# Caddyfile): Lidarr, slskd (forwardAuthApps).
 #
 # Users live in ${usersFile}, which is state, not config: Authelia writes a
 # new password hash into it. `authelia-add-user` adds a user with a random
@@ -29,7 +29,7 @@ let
   notificationFile = "${stateDir}/notification.txt";
   secret = name: config.age.secrets."authelia-${name}".path;
 
-  forwardAuthApps = [ "lidarr" "slskd" "adguard" ];
+  forwardAuthApps = [ "lidarr" "slskd" ];
 
   # client_secret is the PBKDF2 digest of the secret that the app holds:
   #   authelia crypto hash generate pbkdf2 --variant sha512

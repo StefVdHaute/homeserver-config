@@ -7,7 +7,7 @@ First install: [`DEPLOY.md`](../../DEPLOY.md). Loss and rollback:
 
 `https://home.DOMAIN` links to all of them: `seafile`, `vaultwarden`,
 `joplin`, `homeassistant`, `navidrome`, `lidarr`, `slskd`, `portainer`, `wud`,
-`ntfy`, `grafana` and `adguard`, each at `<name>.DOMAIN`. Fluidd is on
+`ntfy` and `grafana`, each at `<name>.DOMAIN`. Fluidd is on
 backupserver (`hosts/backup/README.md`).
 
 ## Accounts
@@ -120,8 +120,8 @@ sudo systemctl start restic-backups-main.service
 sudo journalctl -u restic-backups-main.service
 ```
 
-One snapshot holds the Docker volumes, the Seafile data and the AdGuard Home
-state. Retention is 7 daily, 4 weekly and 6 monthly snapshots.
+One snapshot holds the Docker volumes, the Seafile data, and the Authelia and
+tsidp state. Retention is 7 daily, 4 weekly and 6 monthly snapshots.
 
 ## Alerts
 
@@ -137,15 +137,6 @@ is reachable from the tailnet only. Subscribe the phone to these topics:
 
 Local services post to `http://127.0.0.1:8085`. The Pi reads the base URL
 from its `/etc/ntfy/url`.
-
-## DNS (AdGuard Home)
-
-- **Tailnet devices:** in the Tailscale admin console, under DNS, set the
-  global nameserver to the address from `tailscale ip -4` on main.
-- **LAN devices:** let the router's DHCP give out main's LAN address as DNS.
-
-Check with `dig doubleclick.net @<main-ip>`: the answer is `0.0.0.0`. If a
-site breaks, the AdGuard query log shows the blocked name.
 
 ## sudo rejects the password
 

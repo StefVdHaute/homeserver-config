@@ -22,7 +22,7 @@ services:
     # caddy-certs GID, to read the 0640 cert files.
     group_add:
       - "2100"
-    # Reaches host services (AdGuard UI on 3000).
+    # Reaches host services (Grafana on 3001).
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:

@@ -19,11 +19,11 @@
 # What stays iDRAC-only: power-on and the console while the OS is down, BIOS
 # setup and virtual media. Keep the iDRAC on the LAN for those.
 #
-# Ports (all on the host): AdGuard 3000, Grafana 3001, Prometheus 9092,
+# Ports (all on the host): Grafana 3001, Prometheus 9092,
 # Alertmanager 9093, node 9100, ipmi 9290, smartctl 9633, alertmanager-ntfy
-# 8000; TimescaleDB (container) 5432; Authelia (./authelia.nix) 9091. Caddy (container on the `proxy` network) reaches Grafana and
-# AdGuard via host.docker.internal; the firewall only
-# opens those ports on the proxy bridge (`br-proxy`, see DEPLOY.md 6.6) and on
+# 8000; TimescaleDB (container) 5432; Authelia (./authelia.nix) 9091. Caddy (container on the `proxy` network) reaches Grafana
+# via host.docker.internal; the firewall only
+# opens that port on the proxy bridge (`br-proxy`, see DEPLOY.md 6.6) and on
 # the trusted tailscale0.
 
 { config, lib, pkgs, siteConfig, ... }:
@@ -35,7 +35,6 @@ let
   idp = "https://auth.${domain}/api/oidc";
 
   ports = {
-    adguard = config.services.adguardhome.port;
     grafana = 3001;
     prometheus = 9092;
     alertmanager = 9093;
@@ -444,8 +443,5 @@ in
   # ============================================================
   # The `proxy` Docker network uses the fixed bridge name br-proxy
   # (DEPLOY.md 6.6). Packets from Caddy to host.docker.internal enter there.
-  networking.firewall.interfaces.br-proxy.allowedTCPPorts = [
-    ports.adguard
-    ports.grafana
-  ];
+  networking.firewall.interfaces.br-proxy.allowedTCPPorts = [ ports.grafana ];
 }

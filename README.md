@@ -14,8 +14,8 @@ NixOS flake for a home server, its backup target and the operator's laptop.
   serves `<service>.DOMAIN` with a wildcard Let's Encrypt certificate (deSEC
   DNS-01, `security.acme`).
 - **Services:** Seafile, Vaultwarden, Joplin, Home Assistant, Portainer, WUD
-  and ntfy run in Docker Compose (`hosts/main/compose/`). AdGuard Home,
-  Grafana with Prometheus, and Authelia (accounts and single sign-on) are
+  and ntfy run in Docker Compose (`hosts/main/compose/`). Grafana with
+  Prometheus, and Authelia (accounts and single sign-on) are
   NixOS services.
 - **Backups:** restic on main pushes to the Pi each night at 03:00. The
   password stays on main, so the Pi cannot read the backups.

@@ -189,19 +189,11 @@ in
   networking.firewall = {
     allowedTCPPorts = [
       22      # SSH
-      53      # DNS (AdGuard Home)
       80      # HTTP  (Caddy)
       443     # HTTPS (Caddy)
     ];
-    allowedUDPPorts = [ 53 ];   # DNS (AdGuard Home)
   };
 
-  # ============================================================
-  # DNS + ad-blocking (AdGuard Home)
-  # Web UI on 127.0.0.1:3000 behind Caddy at `adguard.${DOMAIN}`;
-  # DNS on 0.0.0.0:53. With mutableSettings the web UI owns state after
-  # the first run.
-  # ============================================================
   # ============================================================
   # Music library share for the Sonos (read-only SMB, guest)
   # ============================================================
@@ -242,37 +234,6 @@ in
     unitConfig.OnFailure = [ "ntfy-infra-failure@sonos-events-tailnet.service" ];
   };
 
-  services.adguardhome = {
-    enable = true;
-    openFirewall = false;     # firewall above already opens 53
-    mutableSettings = true;
-    host = "127.0.0.1";
-    port = 3000;
-    settings = {
-      dns = {
-        bind_hosts = [ "0.0.0.0" ];
-        port = 53;
-        # Quad9 primary, Cloudflare fallback, both over DoT.
-        upstream_dns = [
-          "tls://dns.quad9.net"
-          "tls://1.1.1.1"
-        ];
-        # Plaintext resolvers used to bootstrap the DoT hostnames above.
-        bootstrap_dns = [ "9.9.9.9" "1.1.1.1" ];
-        enable_dnssec = true;
-      };
-      filtering = {
-        protection_enabled = true;
-        filtering_enabled = true;
-      };
-      # Blocklists are picked in the setup wizard.
-      filters = [ ];
-      # No own login: Caddy lets only Authelia's `admins` through, and the
-      # web UI listens on 127.0.0.1 only.
-      users = [ ];
-    };
-  };
-
   # ============================================================
   # Backups (restic → backupserver over SFTP/Tailscale)
   # Silent success ping + audible failure ping go to ntfy /home-backup.
@@ -294,16 +255,15 @@ in
     paths = [
       "/mnt/data/docker/volumes"
       "/mnt/data/seafile"
-      # DynamicUser services keep their state in /var/lib/private/<name>;
-      # /var/lib/<name> is only a symlink, and restic stores a symlink as a
-      # symlink, so back up the real path. After a restore systemd re-owns the
-      # files to the service's dynamic UID on its next start.
-      "/var/lib/private/AdGuardHome"
       # Authelia's users and sessions (hosts/main/authelia.nix).
       "/var/lib/authelia-main"
       # tsidp's node identity, OIDC signing key and registered clients
       # (hosts/main/tsidp.nix). Without it a rebuild needs a new auth key and
       # every app's OIDC client re-registered.
+      # A DynamicUser service keeps its state in /var/lib/private/<name>;
+      # /var/lib/<name> is only a symlink, and restic stores a symlink as a
+      # symlink, so back up the real path. After a restore systemd re-owns the
+      # files to the service's dynamic UID on its next start.
       "/var/lib/private/tsidp"
     ];
     exclude = [

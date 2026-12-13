@@ -136,12 +136,3 @@ grafana.{$DOMAIN} {
 	import secure_headers
 	reverse_proxy host.docker.internal:3001
 }
-
-# AdGuard Home admin UI on the host, via host.docker.internal
-# (extra_hosts in hosts/main/compose/caddy.yml).
-adguard.{$DOMAIN} {
-	import acme_tls
-	import secure_headers
-	import authelia
-	reverse_proxy host.docker.internal:3000
-}

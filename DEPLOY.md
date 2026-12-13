@@ -187,7 +187,7 @@ clears that.
 ### 6.6 Containers
 
 ```bash
-# The firewall opens AdGuard and Grafana to Caddy on br-proxy only.
+# The firewall opens Grafana to Caddy on br-proxy only.
 docker network create -o com.docker.network.bridge.name=br-proxy proxy
 
 docker compose --env-file .env -f compose/caddy.yml up -d
@@ -211,17 +211,11 @@ sudo systemctl restart authelia-main
 sudo cat /var/lib/authelia-main/notification.txt
 ```
 
-### 6.8 AdGuard
-
-Complete the wizard at `https://adguard.<domain>` before 03:00, or the first
-backup of its state is empty. Keep the defaults, create the admin user, and
-pick the blocklists.
-
 ## 7. Smoke tests
 
 ```bash
 # Each line must be 200, 302 or 401, not a TLS error.
-for svc in home auth seafile vaultwarden joplin portainer wud ntfy homeassistant adguard grafana; do
+for svc in home auth seafile vaultwarden joplin portainer wud ntfy homeassistant grafana; do
   printf '%-14s ' "$svc"; curl -sSI "https://$svc.<domain>/" | head -1
 done
 
