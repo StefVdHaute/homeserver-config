@@ -77,22 +77,24 @@ let
 
   # -------------------------------------------------------------- alerts
   # Every rule sets `topic`, which alertmanager-ntfy uses as the ntfy topic.
-  sensorStates = ''{__name__=~"ipmi_(temperature|fan_speed|voltage|current|power|sensor)_state"}'';
+  # An "Entity Presence" sensor is critical for each empty slot, so leave
+  # that type out.
+  sensorStates = ''{__name__=~"ipmi_(temperature|fan_speed|voltage|current|power|sensor)_state", type!="Entity Presence"}'';
 
   alertRules = [
     {
       alert = "IpmiSensorCritical";
-      expr = "${sensorStates} == 2";
+      expr = "count by (name, type) (${sensorStates} == 2)";
       for = "2m";
       labels = { severity = "critical"; topic = "home-infra"; };
-      annotations.summary = "BMC sensor {{ $labels.name }} is critical on homeserver";
+      annotations.summary = "{{ $value }} BMC sensor(s) {{ $labels.name }} ({{ $labels.type }}) critical on homeserver";
     }
     {
       alert = "IpmiSensorWarning";
-      expr = "${sensorStates} == 1";
+      expr = "count by (name, type) (${sensorStates} == 1)";
       for = "10m";
       labels = { severity = "warning"; topic = "home-infra"; };
-      annotations.summary = "BMC sensor {{ $labels.name }} is in warning on homeserver";
+      annotations.summary = "{{ $value }} BMC sensor(s) {{ $labels.name }} ({{ $labels.type }}) in warning on homeserver";
     }
     {
       alert = "IpmiUnreachable";
