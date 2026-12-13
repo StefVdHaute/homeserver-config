@@ -76,7 +76,9 @@ in
     extraLegoFlags = [ "--dns.propagation.wait" "180s" ];
     environmentFile = config.age.secrets.acme-credentials.path;
     group = "caddy-certs";
-    reloadServices = [ "caddy-reload-certs.service" ];
+    # `reloadServices` restarts only units that are active, and the oneshot
+    # caddy-reload-certs is not active between runs.
+    postRun = "systemctl --no-block start caddy-reload-certs.service";
   };
 
   # Shared by acme and the Caddy container; GID matches compose `group_add: ["2100"]`.
