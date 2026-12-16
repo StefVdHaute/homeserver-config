@@ -7,6 +7,10 @@
     # Workstation only. Roll forward: `nix flake update nixpkgs-unstable`.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    # Workstation only: Discord 1.0.168. In 1.0.171 the app cannot find
+    # discord_desktop_core and quits. Remove when unstable ships a fixed Discord.
+    nixpkgs-discord.url = "github:NixOS/nixpkgs/0bb8272318b4ca41bf0edc6224df3e3e3046b70d";
+
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -45,7 +49,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, disko, nixos-hardware, agenix, home-manager, dotfiles, site, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-discord, disko, nixos-hardware, agenix, home-manager, dotfiles, site, ... }:
   let
     specialArgs = {
       siteConfig = import site;
@@ -77,7 +81,13 @@
       };
 
       workstation = nixpkgs-unstable.lib.nixosSystem {
-        specialArgs = specialArgs // { inherit dotfiles; };
+        specialArgs = specialArgs // {
+          inherit dotfiles;
+          discordPkgs = import nixpkgs-discord {
+            system = "x86_64-linux";
+            config.allowUnfreePredicate = p: builtins.elem (nixpkgs.lib.getName p) [ "discord" "discord-unwrapped" ];
+          };
+        };
         system = "x86_64-linux";
         modules = [
           nixos-hardware.nixosModules.framework-16-7040-amd
