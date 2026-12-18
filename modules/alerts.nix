@@ -165,16 +165,23 @@ in
         tailscaleHealthcheck = pkgs.writeShellApplication {
           name = "tailscale-healthcheck";
           runtimeInputs = [ pkgs.tailscale pkgs.jq ];
+          # A short loss of the control server connection sets Self.Online
+          # to false; only a state that lasts past the recheck is reported.
+          # The unit exits 0 after it notifies, so OnFailure fires only when
+          # the script itself fails.
           text = ''
-            status=$(tailscale status --json)
-            backend=$(echo "$status" | jq -r .BackendState)
-            online=$(echo "$status" | jq -r .Self.Online)
-            if [ "$backend" != "Running" ] || [ "$online" != "true" ]; then
-              ${ntfyNotify} home-infra 4 \
-                "Tailscale unhealthy on ${config.networking.hostName}" \
-                "BackendState=$backend Self.Online=$online"
-              exit 1
-            fi
+            check() {
+              status=$(tailscale status --json)
+              backend=$(echo "$status" | jq -r .BackendState)
+              online=$(echo "$status" | jq -r .Self.Online)
+              [ "$backend" = "Running" ] && [ "$online" = "true" ]
+            }
+            check && exit 0
+            sleep 180
+            check && exit 0
+            ${ntfyNotify} home-infra 4 \
+              "Tailscale unhealthy on ${config.networking.hostName}" \
+              "BackendState=$backend Self.Online=$online (for 3+ min)"
           '';
         };
       in {

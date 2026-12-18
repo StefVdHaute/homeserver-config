@@ -143,9 +143,10 @@ let
       annotations.summary = "{{ $labels.host }} has less than 5% memory available";
     }
     {
-      # restic and the ntfy notifiers already alert on their own failures.
+      # restic, the ntfy notifiers and tailscale-healthcheck already alert
+      # on their own failures.
       alert = "SystemdUnitFailed";
-      expr = ''node_systemd_unit_state{state="failed",name!~"(restic-|ntfy-).*"} == 1'';
+      expr = ''node_systemd_unit_state{state="failed",name!~"(restic-|ntfy-|tailscale-healthcheck).*"} == 1'';
       for = "5m";
       labels = { severity = "warning"; topic = "home-infra"; };
       annotations.summary = "Unit {{ $labels.name }} failed on {{ $labels.host }}";
