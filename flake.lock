@@ -50,11 +50,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795596701,
-        "narHash": "sha256-57Ar7YMNK5b7L7++xXBmdctYshp5EMX8MnQCeGIqV/U=",
+        "lastModified": 1797521586,
+        "narHash": "sha256-+sgVFF5rueDUYuBnX5iW6KQphysCRLyLg9lG+C4kojY=",
         "ref": "refs/heads/main",
-        "rev": "78a554da18797bc1a71b1e54ab490e20d3205118",
-        "revCount": 166,
+        "rev": "72c63b347b4cf8bba45a7f6b00bdec78ce4f454c",
+        "revCount": 168,
         "type": "git",
         "url": "ssh://git@github.com/StefVdHaute/dotfiles"
       },
