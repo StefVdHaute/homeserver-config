@@ -323,7 +323,6 @@ in
     enable = true;
     alsa.enable = true;
     pulse.enable = true;
-    jack.enable = true;
 
     # Initial volume for sources with no stored route volume. Cubed amplitude:
     # 0.001 = 0.1³ is the 10% slider (ALC295 Capture 0dB, Mic Boost off).
@@ -498,7 +497,8 @@ in
     proton-pass-cli    # pass-cli, for agenda's url_command feeds
     nix-update         # bumps modules/spotify-adblock: nix-update --flake spotify-adblock --version=stable
     piper
-    nvtopPackages.amd
+    pipewire.jack      # pw-jack: runs a JACK client on PipeWire
+    nvtop
     pciutils           # lspci: friendly GPU names in the bar's GPU tooltip
     gparted
     qdirstat
