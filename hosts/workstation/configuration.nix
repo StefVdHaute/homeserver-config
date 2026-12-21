@@ -488,6 +488,7 @@ in
 
     # Development
     cmake
+    vscodium           # VS Code OSS build, without the Microsoft telemetry
     claude-code
     glab               # forge-status (the bar's code review): `glab auth login`
     gh                 # forge-status: `gh auth login`
