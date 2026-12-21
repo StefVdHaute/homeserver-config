@@ -2,7 +2,7 @@ services:
   # One-shot: Docker makes the soularr_data volume as root, and Soularr runs
   # as operator:users.
   soularr-init:
-    image: mrusse08/soularr:v1.2.3
+    image: mrusse08/soularr:v1.2.4
     container_name: soularr-init
     restart: "no"
     user: root
@@ -13,7 +13,7 @@ services:
   # Reads the wanted albums from Lidarr, downloads them through slskd, and
   # tells Lidarr to import them.
   soularr:
-    image: mrusse08/soularr:v1.2.3
+    image: mrusse08/soularr:v1.2.4
     container_name: soularr
     labels:
       - wud.tag.include=^v\d+\.\d+\.\d+$$
