@@ -489,7 +489,8 @@ in
     # Development
     cmake
     vscodium           # VS Code OSS build, without the Microsoft telemetry
-    claude-code
+    # Newest Anthropic release; bump: modules/claude-code/update.sh
+    (claude-code.override { manifest = lib.importJSON ../../modules/claude-code/manifest.zst.json; })
     glab               # forge-status (the bar's code review): `glab auth login`
     gh                 # forge-status: `gh auth login`
 
