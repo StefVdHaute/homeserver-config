@@ -38,12 +38,12 @@ let
             | map(select(endswith($suffix)) | rtrimstr($suffix))
             | map({subname: ., type: "A", ttl: 3600, records: [$ip]})')
 
-      have=$(curl -fsS --connect-timeout 5 --max-time 20 -H "$auth" "$api?type=A")
+      have=$(curl -fsS --retry 5 --connect-timeout 5 --max-time 20 -H "$auth" "$api?type=A")
       change=$(jq -c --argjson have "$have" \
         'map(select(. as $w | any($have[]; .subname == $w.subname and .records == $w.records) | not))' <<<"$want")
 
       if [ "$change" != '[]' ]; then
-        curl -fsS --connect-timeout 5 --max-time 20 -X PUT -H "$auth" \
+        curl -fsS --retry 5 --connect-timeout 5 --max-time 20 -X PUT -H "$auth" \
           -H 'Content-Type: application/json' --data "$change" "$api" >/dev/null
         echo "wrote: $(jq -r 'map("\(.subname) -> \(.records[0])") | join(", ")' <<<"$change")"
       fi
@@ -65,6 +65,9 @@ in
   };
   systemd.timers.guest-dns = {
     wantedBy = [ "timers.target" ];
-    timerConfig.OnCalendar = "hourly";
+    timerConfig = {
+      OnCalendar = "hourly";
+      RandomizedDelaySec = "10m";
+    };
   };
 }
