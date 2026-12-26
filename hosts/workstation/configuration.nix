@@ -1,4 +1,4 @@
-{ config, lib, pkgs, operatorPubkeyPath, dotfiles, discordPkgs, ... }:
+{ config, lib, pkgs, operatorPubkeyPath, dotfiles, ... }:
 
 let
   # The zsh plugins in Arch's /usr/share/zsh/plugins/<name>/ layout, for the
@@ -50,7 +50,7 @@ let
   '';
 
   # Runs Discord natively on Wayland; NIXOS_OZONE_WL is unset on this host.
-  discordWayland = discordPkgs.discord.override {
+  discordWayland = pkgs.discord.override {
     commandLineArgs =
       "--ozone-platform=wayland --enable-features=WaylandWindowDecorations --enable-wayland-ime=true";
   };

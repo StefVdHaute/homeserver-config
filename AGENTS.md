@@ -32,6 +32,10 @@ NixOS flake for three hosts: `main` (hostname `homeserver`, Dell R720),
 - All Compose stacks share the project `compose`. Never run `down` or
   `--remove-orphans` on one stack.
 - `hardware-configuration.nix` files are written by hand. Do not regenerate them.
+- Put temporary workarounds for nixpkgs bugs in `hosts/workstation/workarounds.nix`.
+  Give each one an upstream link, a removal condition and a `warnings` entry that
+  shows when the condition is met. If you do not need the new revision, hold the
+  input back in `flake.lock` instead.
 
 ## Checking a change
 
