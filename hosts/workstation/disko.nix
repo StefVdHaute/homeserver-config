@@ -50,6 +50,8 @@
               # (Arch uses `cryptroot`).
               name = "nixos-cryptroot";
               extraFormatArgs = [ "--type" "luks2" ];
+              # Passes TRIM to the SSD. The disk then shows which blocks are free.
+              settings.allowDiscards = true;
               content = {
                 type = "btrfs";
                 extraArgs = [ "-L" "nixos-root" "-f" ];

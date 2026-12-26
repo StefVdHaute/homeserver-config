@@ -50,7 +50,6 @@
 - [ ] Verify one fwupd capsule update applies — nixpkgs#534574 can make `fwupdmgr update` report success and apply nothing. If it no-ops, update firmware with Framework's EFI updater from a FAT32 USB.
 - [ ] Backup — Seafile -> main -> Pi covers synced files and git covers the dotfiles. Not covered: unpushed work, `~/Downloads`, VM images, Proton prefixes, game saves outside Steam Cloud. Don't put main's restic password on the laptop: use a separate repo + password, or treat the laptop as disposable.
 - [ ] Snapshot tooling (snapper / btrbk) — none yet, so the subvolume splits give no rollback protection. Add `@nix` and `@docker` subvolumes together with it.
-- [ ] Autostart `blueman-applet` — it does not run in the session, and `blueman-manager` can pair but not connect without it as the BlueZ agent.
 - [ ] agenix on the workstation — `secrets/secrets.nix` reads `/etc/nixos/main-host-key.pub`, which does not exist here, so every `agenix` command fails to evaluate (raw `age -d -i <key>` works). Fetch it: `ssh operator@homeserver 'cat /etc/ssh/ssh_host_ed25519_key.pub'`.
 - [ ] aarch64 emulation — DEPLOY.md section 4 builds the Pi closure on the workstation, but the workstation config has no `boot.binfmt.emulatedSystems = [ "aarch64-linux" ]`.
 - [ ] Install docs — DEPLOY.md has no workstation section (path: disko + `nixos-install --flake .#workstation`, like the Pi flash in section 4), and there is no `hosts/workstation/README.md`.

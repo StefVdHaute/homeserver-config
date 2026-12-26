@@ -339,7 +339,25 @@ in
   systemd.packages = with pkgs; [ mako hypridle hyprpaper ];
   systemd.user.services.mako.wantedBy = [ "graphical-session.target" ];
   systemd.user.services.hypridle.wantedBy = [ "graphical-session.target" ];
-  systemd.user.services.hyprpaper.wantedBy = [ "graphical-session.target" ];
+  systemd.user.services.hyprpaper = {
+    wantedBy = [ "graphical-session.target" ];
+    # hyprpaper exits with status 0 when the compositor crashes.
+    serviceConfig = {
+      Restart = "always";
+      RestartSec = 2;
+    };
+  };
+
+  # Drop-in for every XDG autostart app (polkit agent, applets, KDE Connect):
+  # start-hyprland restarts a crashed Hyprland, and these must come back with it.
+  systemd.user.units."app-@autostart.service" = {
+    overrideStrategy = "asDropin";
+    text = ''
+      [Service]
+      Restart=on-failure
+      RestartSec=2
+    '';
+  };
 
   hardware.bluetooth.enable = true;
   services.blueman.enable = true;
@@ -410,7 +428,7 @@ in
   networking.networkmanager.dispatcherScripts = [{
     type = "basic";
     source = pkgs.writeShellScript "wifi-powersave-dispatch" ''
-      [ "$2" = up ] && exec ${wifiPowerSaveByAc}
+      if [ "$2" = up ]; then exec ${wifiPowerSaveByAc}; fi
     '';
   }];
 
@@ -424,7 +442,19 @@ in
     openFirewall = true;
   };
 
-  virtualisation.docker.enable = true;
+  virtualisation.docker = {
+    enable = true;
+    autoPrune.enable = true;
+  };
+
+  # The weekly prune takes only images without a container and the build cache.
+  # The module's `docker system prune` also deletes stopped containers.
+  systemd.services.docker-prune.serviceConfig.ExecStart =
+    let docker = lib.getExe config.virtualisation.docker.package;
+    in lib.mkForce [
+      "${docker} image prune --all --force"
+      "${docker} builder prune --all --force"
+    ];
 
   # Authenticate once with `tailscale up`.
   services.tailscale = {
@@ -509,6 +539,7 @@ in
     # System tools
     sbctl              # inspect/verify the Secure Boot chain: sbctl status|verify
     proton-pass-cli    # pass-cli, for agenda's url_command feeds
+    gitleaks           # secret scan in the dotfiles' Claude Code hooks
     nix-update         # bumps modules/spotify-adblock: nix-update --flake spotify-adblock --version=stable
     piper
     pipewire.jack      # pw-jack: runs a JACK client on PipeWire
