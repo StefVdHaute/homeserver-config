@@ -1,4 +1,4 @@
-{ config, lib, pkgs, operatorPubkeyPath, dotfiles, ... }:
+{ config, lib, pkgs, dotfiles, ... }:
 
 let
   # The zsh plugins in Arch's /usr/share/zsh/plugins/<name>/ layout, for the
@@ -142,6 +142,9 @@ in
 
   networking.hostName = "workstation";
 
+  # No incoming SSH, also not over Tailscale: common.nix enables it for the servers.
+  services.openssh.enable = lib.mkForce false;
+
   zramSwap = {
     enable = true;
     algorithm = "zstd";
@@ -157,7 +160,6 @@ in
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "video" "audio" "input" "docker" "gamemode" ];
     shell = pkgs.zsh;
-    openssh.authorizedKeys.keyFiles = [ operatorPubkeyPath ];
   };
 
   # The dotfiles' home/ modules (fonts, git, ssh, tmux, user session
@@ -383,6 +385,16 @@ in
 
   services.fwupd.enable = true;
   services.fprintd.enable = true;
+
+  # SDDM and TTY logins: the password first, then the fingerprint reader. An
+  # empty password goes straight to the reader.
+  security.pam.services.login.rules.auth.fprintd.order =
+    config.security.pam.services.login.rules.auth.unix.order + 50;
+
+  # hyprlock reads the fingerprint itself (auth.fingerprint in hyprlock.conf);
+  # pam_fprintd would claim the same reader.
+  security.pam.services.hyprlock.fprintAuth = false;
+
   services.ratbagd.enable = true;   # piper is its GUI
 
   # Makes the battery charge-limit node writable by wheel, for the dotfiles'
